@@ -1,5 +1,10 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-11-30 (v0.31.0 editable approvals)
+Last updated: 2026-11-30 (v0.32.0 no automatic scheduling of approved posts)
+
+## v0.32.0 — no automatic scheduling of approved posts (Olivier 2026-11-30: "Il faut enlever le schedule automatique des posts approuvés" — Altavia: approved → scheduled next day)
+- ✅ Autopilot schedules approved posts by itself for INTERNAL companies only (lib/auto-schedule.ts). A client-approved (CAMPAIGN) post stays "Approved", planned day kept; the team schedules it (post panel → Schedule)
+- ✅ Posts the system had scheduled by itself (CAMPAIGN, Autopilot, no "scheduled" event by a person, >15 min ahead) go back to "Approved" on the next Autopilot run, with a note on the post
+- ✅ 4 tests (tests/auto-schedule.test.mts); no schema change
 
 ## v0.31.0 — Aina's Approvals requests (2026-11-27)
 - ✅ Approvals → "Edit" on every link: change name and selected posts; same URL. "Edit post" on each post opens the post editor in place (text, X text, picture)

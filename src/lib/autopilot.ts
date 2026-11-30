@@ -32,6 +32,7 @@
  * createdBy = "Autopilot". Everything is stored in OrgSetting: no schema change.
  */
 import { skipDaysOf } from "@/lib/skip-days";
+import { autoSchedules, shouldRelease } from "@/lib/auto-schedule";
 import prisma from "@/lib/db-raw";
 import { getAIBinding, getAISettings, runChat } from "@/lib/content/provider";
 import { objectivesFor, saveObjectives } from "@/lib/campaigns/objectives";
@@ -655,10 +656,45 @@ async function revise(orgId: string, s: AutopilotSettings, budget: number): Prom
   return n;
 }
 
-/** Approved Autopilot posts go on the calendar on their own day. */
-async function scheduleApproved(orgId: string, s: AutopilotSettings): Promise<{ scheduled: number; problems: string[] }> {
+/**
+ * v0.32.0: a CAMPAIGN post the system scheduled by itself (before v0.32.0) goes back
+ * to "Approved" with its planned day kept — the team picks the time. Posts a person
+ * scheduled (a "scheduled" event) and INTERNAL companies are left alone.
+ */
+async function releaseAutoScheduled(orgId: string, now: number): Promise<number> {
   const items = await prisma.contentItem.findMany({
-    where: { organizationId: orgId, createdBy: AUTOPILOT, status: "APPROVED", approvedAt: { not: null } },
+    where: { organizationId: orgId, createdBy: AUTOPILOT, status: "SCHEDULED", scheduledAt: { gt: new Date(now + 15 * 60000) } },
+    select: { id: true, version: true, scheduledAt: true, status: true, clientId: true },
+    take: 200,
+  });
+  if (!items.length) return 0;
+  const ids = Array.from(new Set(items.map((i) => i.clientId).filter(Boolean))) as string[];
+  const types = new Map((await prisma.client.findMany({ where: { id: { in: ids } }, select: { id: true, clientType: true } })).map((c) => [c.id, c.clientType as string]));
+  let n = 0;
+  for (const it of items) {
+    const byTeam = (await prisma.contentComment.count({ where: { contentId: it.id, kind: "scheduled" } })) > 0;
+    if (!shouldRelease({ clientType: it.clientId ? types.get(it.clientId) : null, status: it.status, scheduledAt: it.scheduledAt, scheduledByTeam: byTeam, now })) continue;
+    // Never pull back a delivery that is already being posted or went out.
+    const busy = await prisma.scheduledPost.count({ where: { contentId: it.id, status: { notIn: ["SCHEDULED"] } } });
+    if (busy) continue;
+    await prisma.scheduledPost.deleteMany({ where: { organizationId: orgId, contentId: it.id, status: "SCHEDULED" } });
+    await prisma.contentItem.update({ where: { id: it.id }, data: { status: "APPROVED" } });
+    await addEvent(orgId, it.id, it.version, "comment", "team", "Publishing", "Taken off the calendar: approved posts are no longer scheduled automatically — pick the date in Publish.");
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Approved Autopilot posts go on the calendar on their own day — INTERNAL companies
+ * only since v0.32.0. A client-approved (CAMPAIGN) post waits for the team to schedule it.
+ */
+async function scheduleApproved(orgId: string, s: AutopilotSettings): Promise<{ scheduled: number; problems: string[] }> {
+  const internal = (await prisma.client.findMany({ where: { organizationId: orgId, clientType: "INTERNAL" }, select: { id: true, clientType: true } }))
+    .filter((c) => autoSchedules(c.clientType)).map((c) => c.id);
+  if (!internal.length) return { scheduled: 0, problems: [] };
+  const items = await prisma.contentItem.findMany({
+    where: { organizationId: orgId, createdBy: AUTOPILOT, status: "APPROVED", approvedAt: { not: null }, clientId: { in: internal } },
     select: { id: true, clientId: true, scheduledAt: true, title: true },
     orderBy: { scheduledAt: "asc" },
   });
@@ -770,6 +806,8 @@ export type StepResult = {
   /** v0.22.0: weekend posts moved / unseen weekend drafts removed. */
   weekendMoved?: number;
   weekendRemoved?: number;
+  /** v0.32.0: CAMPAIGN posts the system had scheduled by itself, put back to Approved. */
+  released?: number;
 };
 
 /** One bounded unit of Autopilot work for a workspace. Safe to call again and again. */
@@ -826,6 +864,7 @@ async function runStepLocked(orgId: string, budget: number, now: Date): Promise<
   await alignObjectives(orgId, clients.map((c) => c.id));
 
   base.autoApproved = await autoApprove(orgId, s);
+  base.released = await releaseAutoScheduled(orgId, now.getTime());
   const sch = await scheduleApproved(orgId, s);
   base.scheduled = sch.scheduled;
   base.problems = sch.problems;

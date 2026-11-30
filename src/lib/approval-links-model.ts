@@ -11,6 +11,15 @@ export const approvalRecord = approvalInput.extend({
   scopeName: z.string(),
   createdAt: z.string().datetime(),
   createdBy: z.string(),
+  // v0.31.0: a link can be edited (name + selection); the URL never changes.
+  updatedAt: z.string().datetime().optional(),
+  updatedBy: z.string().optional(),
+});
+/** v0.31.0 (Aina 2026-11-27): edit an existing link — same token, new name and selection. */
+export const approvalUpdate = z.object({
+  token: z.string().regex(/^ga_[a-f0-9]{48}$/, "Unknown approval link."),
+  name: approvalInput.shape.name,
+  ids: approvalInput.shape.ids,
 });
 export type ApprovalRecord = z.infer<typeof approvalRecord>;
 
@@ -23,4 +32,15 @@ export function approvalScope<T extends { id: string }>(items: T[], ids: string[
 /** Never trust client-supplied action IDs to widen the link's selection. */
 export function approvalActionIds(selected: string[], requested: string[] | null): string[] {
   return requested === null ? selected : selected.filter((id) => requested.includes(id));
+}
+
+/**
+ * v0.31.0 (Aina 2026-11-27): posts put in an approval link go straight to "Waiting for
+ * approval" so the client sees the Approve button — no more "Send to client" one by one.
+ * Only posts the team still holds are submitted; approved / scheduled / published posts
+ * keep their status. No email is sent: the team shares the link itself.
+ */
+export const SUBMITTABLE = ["DRAFT", "CHANGES_REQUESTED"] as const;
+export function idsToSubmit<T extends { id: string; status: string }>(items: T[], ids: string[]): string[] {
+  return approvalScope(items, ids).filter((i) => (SUBMITTABLE as readonly string[]).includes(i.status)).map((i) => i.id);
 }

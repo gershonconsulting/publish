@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "no-auto-schedule", title: "Approved client posts are no longer scheduled automatically — the team picks the date", version: "0.32.0", state: "validation", since: "2026-11-30",
+    note: "Olivier 2026-11-30 (Altavia: approved post went out the next day). Posts the system had already scheduled go back to Approved; INTERNAL Autopilot companies unchanged" },
   { id: "approvals-editable", title: "Approvals editable (name, posts, edit a post in place); posts in a link go straight to \"Waiting for approval\"; no automatic rewrite from client comments", version: "0.31.0", state: "validation", since: "2026-11-30",
     note: "Aina's requests (2026-11-27)" },
   { id: "saved-approval-links", title: "Approvals — named links with a fixed selection of posts in any status, plus reusable link history", version: "0.30.0", state: "validation", since: "2026-11-27",

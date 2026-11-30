@@ -176,12 +176,11 @@ export async function clientAction(
   if (action === "comment") {
     if (!text) return "Write a comment first.";
     await addEvent(orgId, item.id, item.version, "comment", "client", who, text);
-    // v4.55.0 — the comment becomes a new version of the post.
-    const r = await reviseNow(orgId, item.id, text, who);
-    if (out) out.revised = r;
+    // v0.31.0 (Aina 2026-11-27): no automatic rewrite from a client comment — not reliable.
+    // The team edits the post in Publish and sends the new version.
     // v0.19.3: same key as before (post version + comment); comments in a burst = ONE PUB-203 (team inbox only).
     await alertTeamBurst(orgId, clientId, "CLIENT_COMMENTED", `${label} commented on a post`, `${label} commented on posts ({n} comments)`,
-      `<p><b>${esc(who)}</b> (${esc(label)}) wrote:</p>${quote(text)}${revisedHtml(r, item.text)}
+      `<p><b>${esc(who)}</b> (${esc(label)}) wrote:</p>${quote(text)}${handEditHtml(item.text)}
        <p><a href="${publishLink("/publishing", { client: clientId, item: item.id })}" style="color:#111">Open this post in Publish</a></p>`,
       { href: publishLink("/publishing", { client: clientId, item: item.id }), label: "Open the post in Publish" },
       [item.id, item.version, text]);
@@ -192,12 +191,10 @@ export async function clientAction(
     if (!text) return "Tell the copywriter what to change.";
     await prisma.contentItem.update({ where: { id: item.id }, data: { status: "CHANGES_REQUESTED" } });
     await addEvent(orgId, item.id, item.version, "changes_requested", "client", who, text);
-    // v4.55.0 — the requested changes are written straight away as a new version.
-    const r = await reviseNow(orgId, item.id, text, who);
-    if (out) out.revised = r;
+    // v0.31.0: no automatic rewrite — the team revises by hand (see "comment" above).
     // v0.18.2: one key per (post version, request); requests within 10 minutes are grouped.
     await alertTeamBurst(orgId, clientId, "CLIENT_CHANGES", `${label} asked for changes`, `${label} asked for changes ({n} requests)`,
-      `<p><b>${esc(who)}</b> (${esc(label)}) asked for changes:</p>${quote(text)}${revisedHtml(r, item.text)}
+      `<p><b>${esc(who)}</b> (${esc(label)}) asked for changes:</p>${quote(text)}${handEditHtml(item.text)}
        <p><a href="${publishLink("/publishing", { client: clientId, item: item.id })}" style="color:#111">Open this post in Publish</a></p>`,
       { href: publishLink("/publishing", { client: clientId, item: item.id }), label: "Open the post in Publish" },
       [item.id, item.version, text]);
@@ -222,19 +219,9 @@ export async function clientAction(
   return "Unknown action.";
 }
 
-// ── New version from a comment (v4.55.0) ─────────────────────────────────────
+// ── v0.31.0: client feedback is handled by the team, never rewritten automatically ──
 
-async function reviseNow(orgId: string, itemId: string, text: string, who: string): Promise<ReviseResult> {
-  // Imported on demand: publishing-revise → autopilot → publishing-review would otherwise be a cycle.
-  const { reviseFromComment } = await import("@/lib/publishing-revise");
-  return reviseFromComment(orgId, itemId, text, { role: "client", name: who });
-}
-
-/** The part of the team email that shows what happened to the post. */
-export function revisedHtml(r: ReviseResult, before: string): string {
-  if (r.revised) {
-    return `<p>Intelligence wrote <b>version ${r.version}</b> from it${r.picture ? " (with a new picture)" : ""}${r.status === "IN_REVIEW" ? " and sent it back for review" : ""}:</p>${quote(r.text)}<p style="color:#6b7280;font-size:12px">Previous version:</p>${quote(before)}`;
-  }
-  const why = r.reason === "the comment asks for no change" ? "The comment asks for no change, so the post stays as it is." : `No new version was written (${esc(r.reason)}) — please revise it by hand.`;
-  return `<p>${why}</p><p>On:</p>${quote(before)}`;
+/** The part of the team email that says what to do with the client's feedback. */
+export function handEditHtml(before: string): string {
+  return `<p>The post was <b>not</b> changed automatically. Edit it in Publish, then send the new version to the client.</p><p style="color:#6b7280;font-size:12px">Current version:</p>${quote(before)}`;
 }

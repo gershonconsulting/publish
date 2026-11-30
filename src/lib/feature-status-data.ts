@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "approvals-editable", title: "Approvals editable (name, posts, edit a post in place); posts in a link go straight to \"Waiting for approval\"; no automatic rewrite from client comments", version: "0.31.0", state: "validation", since: "2026-11-30",
+    note: "Aina's requests (2026-11-27)" },
   { id: "saved-approval-links", title: "Approvals — named links with a fixed selection of posts in any status, plus reusable link history", version: "0.30.0", state: "validation", since: "2026-11-27",
     note: "Create approval link; selected posts remain visible after status changes. History keeps the original link. Awaiting merge/deploy and live validation." },
   { id: "kb-content-folder", title: "Knowledge Base: link to the client's content folder (Drive, Dropbox, SharePoint…) to load content from", version: "0.29.0", state: "validation", since: "2026-11-26",

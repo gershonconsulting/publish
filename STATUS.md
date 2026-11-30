@@ -1,5 +1,11 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-11-27 (v0.30.0 saved approval links — pending merge/deploy)
+Last updated: 2026-11-30 (v0.31.0 editable approvals)
+
+## v0.31.0 — Aina's Approvals requests (2026-11-27)
+- ✅ Approvals → "Edit" on every link: change name and selected posts; same URL. "Edit post" on each post opens the post editor in place (text, X text, picture)
+- ✅ Creating/saving a link puts its "To do" / "Changes requested" posts straight in "Waiting for approval" (IN_REVIEW, batch = link name), no email; not-ready posts (no picture…) listed with the reason. Approved/published keep their status
+- ✅ Client comments / change requests are NEVER rewritten automatically any more (Intelligence was unreliable): logged, team emailed "edit in Publish and send the new version"; review page wording updated
+- ✅ tests 191/191, tsc clean; no schema change
 
 ## v0.30.0 — Approvals: named, reusable links with an exact content selection
 - Approvals in the global and client menus: Create approval link, request name, client or workspace, search and optional status filter. All posts are selectable, including old published posts; filtering keeps checked selections.

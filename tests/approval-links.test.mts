@@ -55,6 +55,7 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
     { id: "workspace", organizationId: "org", clientId: null, status: "IN_REVIEW", comments: [] },
   ];
   const calls: any[] = [];
+  const submits: any[] = [];
   const matches = (row: any, where: any) => Object.entries(where).every(([key, value]: any) =>
     value && typeof value === "object" ? (value.in ? value.in.includes(row[key]) : row[key].startsWith(value.startsWith)) : row[key] === value);
   const db = {
@@ -62,9 +63,10 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
     client: { findMany: async () => [{ id: "c", name: "Amphasys" }], findFirst: async ({ where }: any) => where.id === "c" && where.organizationId === "org" ? { name: "Amphasys" } : null },
     organization: { findUnique: async () => ({ name: "Workspace" }) },
     orgSetting: {
-      create: async ({ data }: any) => { rows.push(structuredClone(data)); return data; },
+      create: async ({ data }: any) => { rows.push({ id: data.key, ...structuredClone(data) }); return data; },
       findFirst: async ({ where }: any) => rows.find((r) => matches(r, where)) || null,
       findMany: async ({ where }: any) => rows.filter((r) => matches(r, where)),
+      update: async ({ where, data }: any) => { const r = rows.find((x) => x.key === where.id); Object.assign(r, data); return r; },
     },
   };
   let readOnly = false;
@@ -73,8 +75,16 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
   (Module as any)._load = function (id: string, ...args: any[]) {
     if (id === "@/lib/db-raw") return { __esModule: true, default: db };
     if (id === "@/lib/publishing-auth") return { publishingCaller: async (write: boolean) => write && readOnly ? NextResponse.json({ success: false }, { status: 403 }) : { orgId: "org", name: "Team", canWrite: !readOnly } };
-    if (id === "@/lib/publishing") return { reviewUrl: (t: string) => `https://publish.gershon.ai/review/${t}`, resolveReviewToken: (t: string) => resolve(t) };
-    if (id === "@/lib/publishing-review") return { clientAction: async (...args: any[]) => { calls.push(args); return null; } };
+    if (id === "@/lib/publishing") return { getSettings: async () => ({ requireImage: true }), xMax: () => 280, LINKEDIN_MAX: 3000, MAX_IMAGES: 4, reviewUrl: (t: string) => `https://publish.gershon.ai/review/${t}`, resolveReviewToken: (t: string) => resolve(t) };
+    if (id === "@/lib/publishing-review") return {
+      clientAction: async (...args: any[]) => { calls.push(args); return null; },
+      submitForReview: async (_o: string, itemId: string, _by: string, opts: any) => {
+        submits.push([itemId, opts]);
+        const p = posts.find((x) => x.id === itemId)!;
+        if (p.id === "nopic") return "Add a picture first.";
+        p.status = "IN_REVIEW"; return null;
+      },
+    };
     if (id === "@/lib/picture-choices") return { choicesFor: async () => ({}), getChoices: async () => [] };
     return loader.call(this, id, ...args);
   };
@@ -85,11 +95,13 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
     const picture = require("../src/app/api/review/[token]/picture/[itemId]/[choiceId]/route.ts");
     const request = (path: string, body?: any) => new NextRequest(`https://publish.gershon.ai${path}`, body === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const input = { name: "December", clientId: "c", ids: ["todo", "waiting", "approved"] };
-    const before = structuredClone(posts);
     const response = await management.POST(request("/api/publishing/approvals", input));
     assert.equal(response.status, 201);
     const { data: created } = await response.json();
-    assert.deepEqual(posts, before);
+    // v0.31.0: the To-do post goes to Waiting for approval, silently (no email), named after the request.
+    assert.equal(created.submitted, 1);
+    assert.deepEqual(submits, [["todo", { notify: false, batch: "December" }]]);
+    assert.deepEqual(posts.map((p) => p.status).slice(0, 3), ["IN_REVIEW", "IN_REVIEW", "APPROVED"]);
     assert.equal(rows.length, 1);
     const ctx = { params: Promise.resolve({ token: created.token }) };
     const getItems = async () => (await (await review.GET(request(`/api/review/${created.token}?post=other&batch=other`), ctx)).json()).data.items.map((p: any) => p.id);
@@ -104,12 +116,25 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
     const selector = await (await management.GET(request("/api/publishing/approvals?select=1&clientId=c"))).json();
     assert.equal(selector.data.items.length, 4, "selector includes every status");
     assert.equal((await management.POST(request("/api/publishing/approvals", { ...input, ids: ["foreign"] }))).status, 400);
+    // v0.31.0: edit — same token/URL, new name and selection; not-ready posts are reported.
+    posts.push({ id: "nopic", organizationId: "org", clientId: "c", status: "DRAFT", title: "No picture", text: "t", comments: [] } as any);
+    const put = (body: any) => new NextRequest("https://publish.gershon.ai/api/publishing/approvals", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const edited = await (await management.PUT(put({ token: created.token, name: "December v2", ids: ["todo", "waiting", "approved", "nopic"] }))).json();
+    assert.equal(edited.data.url, created.url);
+    assert.equal(edited.data.submitted, 0);
+    assert.deepEqual(edited.data.skipped.map((k: any) => k.id), ["nopic"]);
+    const rec = (await (await management.GET(request(`/api/publishing/approvals?token=${created.token}`))).json()).data;
+    assert.deepEqual([rec.name, rec.ids], ["December v2", ["todo", "waiting", "approved", "nopic"]]);
+    assert.equal((await management.PUT(put({ token: created.token, name: "x", ids: ["foreign"] }))).status, 400, "edit cannot leave the link's scope");
+    assert.equal((await management.PUT(put({ token: "ga_" + "1".repeat(48), name: "x", ids: ["todo"] }))).status, 404);
+    await management.PUT(put({ token: created.token, name: "December", ids: input.ids }));
+    posts.pop();
     assert.equal((await review.POST(request("/api/review/x", { action: "approve", contentId: "other" }), ctx)).status, 404);
     posts[1].status = "IN_REVIEW";
     await review.POST(request("/api/review/x", { action: "approve_all", ids: ["waiting", "other", "foreign"] }), ctx);
     assert.deepEqual(calls.at(-1)[7], ["waiting"], "bulk action is bounded by stored membership");
     await review.POST(request("/api/review/x", { action: "approve_all" }), ctx);
-    assert.deepEqual(calls.at(-1)[7], ["waiting"], "omitting IDs also remains bounded");
+    assert.deepEqual(calls.at(-1)[7], ["todo", "waiting"], "omitting IDs also remains bounded (todo was submitted by the link)");
     assert.equal((await picture.GET(request("/x"), { params: Promise.resolve({ token: created.token, itemId: "other", choiceId: "x" }) })).status, 404);
     assert.equal(await resolve("ga_" + "0".repeat(48)), null);
     readOnly = true;
@@ -122,4 +147,17 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
     posts.splice(0, 3);
     assert.deepEqual(await getItems(), [], "deleted selection never exposes other posts");
   } finally { (Module as any)._load = loader; }
+});
+
+test("v0.31.0: only posts the team still holds go to Waiting for approval", async () => {
+  const { idsToSubmit, approvalUpdate } = ((model as any).default ?? model) as typeof model;
+  const posts = [
+    { id: "todo", status: "DRAFT" }, { id: "fix", status: "CHANGES_REQUESTED" }, { id: "wait", status: "IN_REVIEW" },
+    { id: "ok", status: "APPROVED" }, { id: "out", status: "PUBLISHED" }, { id: "other", status: "DRAFT" },
+  ];
+  assert.deepEqual(idsToSubmit(posts, ["out", "fix", "ok", "todo", "wait", "gone"]), ["fix", "todo"]);
+  const tok = "ga_" + "a".repeat(48);
+  assert.deepEqual(approvalUpdate.parse({ token: tok, name: " Dec ", ids: ["a", "a", "b"] }), { token: tok, name: "Dec", ids: ["a", "b"] });
+  assert.equal(approvalUpdate.safeParse({ token: "ga_x", name: "n", ids: ["a"] }).success, false);
+  assert.equal(approvalUpdate.safeParse({ token: tok, name: "n", ids: [] }).success, false);
 });

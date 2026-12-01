@@ -4,7 +4,12 @@ export const runtime = "edge";
  * the private link IS the access, scoped to one client of one workspace.
  * Rotating the link in Publishing → Accounts revokes it.
  *
- * GET  → { client, items: posts waiting for review + recent history, with threads }
+ * v0.34.0 (Olivier 2026-12-01): the link is no longer enough — the reviewer signs in with
+ * LinkedIn and must be one of the company's reviewers (lib/review-access-model.ts); the
+ * name on an approval is the LinkedIn name, never a typed one; every opening and action
+ * is logged (Publish → Review access). A Gershon team member sees a preview only.
+ *
+ * GET  → { client, items: posts waiting for review + recent history, with threads, viewer }
  * POST { contentId, action: "comment" | "request_changes" | "approve", name?, body? }
  *      → comment / request_changes are logged and emailed to the team; since v0.31.0
  *        no new version is written automatically (the team revises by hand).
@@ -12,7 +17,10 @@ export const runtime = "edge";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-raw";
 import type { Prisma } from "@prisma/client";
-import { resolveReviewToken } from "@/lib/publishing";
+import { postsLinkOf } from "@/lib/review-links";
+import { viewerOf, logAction, getLog } from "@/lib/review-access";
+import { gateResponse, viewerBlock, PREVIEW_ONLY } from "@/lib/review-gate";
+import { verifiedApprovals, type LogEvent } from "@/lib/review-access-model";
 import { clientAction, type ClientAction } from "@/lib/publishing-review";
 import { clientVisibleEvents } from "@/lib/review-thread";
 import { choicesFor } from "@/lib/picture-choices";
@@ -33,11 +41,18 @@ const ITEM_SELECT = {
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
-  const r = await resolveReviewToken(token);
-  if (!r) return NextResponse.json({ success: false, error: "This review link is not valid any more." }, { status: 404 });
-  const [client, org, waiting, history] = await Promise.all([
+  const link = await postsLinkOf(token);
+  if (!link) return NextResponse.json({ success: false, error: "This review link is not valid any more." }, { status: 404 });
+  const r = link.r;
+  const [client, org] = await Promise.all([
     r.clientId ? prisma.client.findFirst({ where: { id: r.clientId, organizationId: r.orgId }, select: { name: true, logoUrl: true } }) : null,
     prisma.organization.findUnique({ where: { id: r.orgId }, select: { name: true } }),
+  ]);
+  const brand = { client: client?.name || r.approval?.scopeName || "", logoUrl: client?.logoUrl || null, agency: org?.name || "" };
+  const v = await viewerOf(req, link);
+  const gate = gateResponse(v, brand);
+  if (gate) return gate;
+  const [waiting, history, log] = await Promise.all([
     // v0.25.1: waiting posts and history are read separately — with one "take 100" ordered by
     // date, a company with a long history could lose the batch the email was about.
     prisma.contentItem.findMany({
@@ -59,7 +74,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
       orderBy: [{ scheduledAt: "asc" }, { updatedAt: "desc" }],
       take: 100,
     }),
+    getLog(r.orgId, v.scope),
   ]);
+  const verified = verifiedApprovals(log);
   // v0.28.0: only the posts the email was about (or, on a bare link, the ones waiting) —
   // never last month's published posts.
   const items = r.approval ? approvalScope(waiting, r.approval.ids) : reviewScope([...waiting, ...history], readFocus(new URL(req.url).searchParams));
@@ -68,16 +85,24 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
   const choices = await choicesFor(r.orgId, waiting.map((w) => w.id));
   const visible = items.map((i) => ({
     ...i,
+    approvedVerified: verified.has(i.id),
     comments: clientVisibleEvents(i.comments),
     pictureChoices: (choices[i.id] || []).map((c) => ({ id: c.id, width: c.width, height: c.height, url: `/api/review/${token}/picture/${i.id}/${c.id}` })),
   }));
-  return NextResponse.json({ success: true, data: { client: client?.name || r.approval?.scopeName || "", logoUrl: client?.logoUrl || null, agency: org?.name || "", approvalName: r.approval?.name || null, items: visible } });
+  return NextResponse.json({ success: true, data: { ...brand, approvalName: r.approval?.name || null, items: visible, viewer: viewerBlock(v) } });
 }
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
-  const r = await resolveReviewToken(token);
-  if (!r) return NextResponse.json({ success: false, error: "This review link is not valid any more." }, { status: 404 });
+  const link = await postsLinkOf(token);
+  if (!link) return NextResponse.json({ success: false, error: "This review link is not valid any more." }, { status: 404 });
+  const r = link.r;
+  const v = await viewerOf(req, link, { log: false });
+  const gate = gateResponse(v, { client: link.company, logoUrl: null, agency: "" });
+  if (gate) return gate;
+  if (v.decision.kind !== "client") return NextResponse.json({ success: false, error: PREVIEW_ONLY }, { status: 403 });
+  // v0.34.0: the name is the LinkedIn name — never what the browser typed.
+  const who = v.decision.name;
   const b = (await req.json().catch(() => null)) as { contentId?: string; action?: string; name?: string; body?: string; ids?: unknown } | null;
   const action = b?.action as ClientAction;
   if (!["comment", "request_changes", "approve", "approve_all", "choose_picture"].includes(action) || (action !== "approve_all" && !b?.contentId)) {
@@ -103,14 +128,25 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
     const groups = action === "approve_all" ? [...new Set(targets.map((t) => t.clientId))] : [targets[0].clientId];
     for (const clientId of groups) {
       const groupIds = targets.filter((t) => t.clientId === clientId).map((t) => t.id);
-      const err = await clientAction(r.orgId, clientId, targets[0].id, action, b?.name ?? null, b?.body ?? null, out, groupIds);
+      const err = await clientAction(r.orgId, clientId, targets[0].id, action, who, b?.body ?? null, out, groupIds);
       if (err) errors.push(err);
       if (out.note) notes.push(out.note);
     }
     if (errors.length) return NextResponse.json({ success: false, error: errors.join(" ") }, { status: 400 });
+    await logAction(req, r.orgId, v.scope, v, link.label, EVENT[action], action === "approve_all" ? allowed : [b!.contentId!], logDetail(action, b?.body));
     return NextResponse.json({ success: true, revised: out.revised ?? null, note: notes.join(" ") || null });
   }
-  const err = await clientAction(r.orgId, r.clientId, b?.contentId || "", action, b?.name ?? null, b?.body ?? null, out, ids);
+  const err = await clientAction(r.orgId, r.clientId, b?.contentId || "", action, who, b?.body ?? null, out, ids);
   if (err) return NextResponse.json({ success: false, error: err }, { status: 400 });
+  await logAction(req, r.orgId, v.scope, v, link.label, EVENT[action], action === "approve_all" ? (ids || []) : [b!.contentId!], logDetail(action, b?.body));
   return NextResponse.json({ success: true, revised: out.revised ?? null, note: out.note ?? null });
+}
+
+const EVENT: Record<ClientAction, LogEvent> = {
+  approve: "approved", approve_all: "approved_all", request_changes: "changes_requested", comment: "commented", choose_picture: "picture_chosen",
+};
+function logDetail(action: ClientAction, body: string | undefined): string | null {
+  if (action === "comment" || action === "request_changes") return (body || "").trim().slice(0, 300) || null;
+  if (action === "approve" && body?.trim()) return `note: ${body.trim().slice(0, 280)}`;
+  return null;
 }

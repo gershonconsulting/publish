@@ -9,7 +9,7 @@ import { SocialMark, SocialWordmark } from "@/components/brand/social-mark";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { BadgeCheck, BarChart3, BookOpen, Bot, CalendarDays, CheckCheck, LayoutDashboard, Link2, LogOut, Puzzle, Send, Settings, Sparkles, X } from "lucide-react";
+import { BadgeCheck, BarChart3, BookOpen, Bot, CalendarDays, CheckCheck, LayoutDashboard, Link2, LogOut, Puzzle, Send, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { FilterPanel } from "./filter-panel";
 import { Avatar, ClientList } from "./client-list";
 import { useSelectedClient } from "@/lib/selected-client";
@@ -53,6 +53,7 @@ const clientItems: NavItem[] = [
   { href: "/publishing/funnel", icon: BarChart3, label: "Content funnel" },
   { href: "/publishing/accounts", icon: Link2, label: "Connections" },
   { href: "/knowledge-base", icon: BookOpen, label: "Knowledge Base" },
+  { href: "/review-access", icon: ShieldCheck, label: "Review access" }, // v0.34.0
 ];
 
 // v0.19.1 (Olivier 2026-11-17): every company's connections live in Workspace,
@@ -62,6 +63,7 @@ const allConnections: NavItem = { href: "/publishing/accounts", icon: Link2, lab
 const workspaceItems: NavItem[] = [
   // v0.23.0: every client's Knowledge validation link on one page.
   { href: "/knowledge-links", icon: BadgeCheck, label: "Knowledge links" },
+  { href: "/review-access", icon: ShieldCheck, label: "Review access & log" }, // v0.34.0
   { href: "/intelligence", icon: Sparkles, label: "Intelligence" },
   { href: "/extension", icon: Puzzle, label: "Extension" },
   { href: "/settings", icon: Settings, label: "Settings" },

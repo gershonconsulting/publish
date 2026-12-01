@@ -143,6 +143,43 @@ export function postsDigestHtml(posts: DigestPost[], maxChars = 1500): string {
     .join("");
 }
 
+/**
+ * v0.33.1 — subject of every INTERNAL Publish email (social@, report@…), Olivier 2026-12-01:
+ * "Subject should be Publish by Gershon AI ; Altavia ; Ready for publishing: 6 posts
+ * validated for all emails from social". Format: "Publish by Gershon AI ; <Client> ; <What>".
+ * The client name is moved out of the title; emails about no single client say "All clients".
+ * Client emails keep clientSubject() ("Publish by Gershon.AI - <Company> - <Month>").
+ */
+export const INTERNAL_SUBJECT_PREFIX = "Publish by Gershon AI";
+
+function escRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function internalSubject(mail: PubMail, subject: string, client?: string | null): string {
+  let title = (subject || "").replace(/\s+/g, " ").trim().replace(/^\[PUB-\d+\]\s*/, "");
+  if (title.startsWith(`${INTERNAL_SUBJECT_PREFIX} ; `)) return title;
+  let who = (client || "").replace(/\s+/g, " ").trim();
+  const cp = `${CLIENT_SUBJECT_PREFIX} - `;
+  if (title.startsWith(cp)) {
+    // A client validation email routed to the team (no validator set).
+    const rest = title.slice(cp.length);
+    const i = rest.lastIndexOf(" - ");
+    const name = (i > 0 ? rest.slice(0, i) : rest).replace(/\s*\([^)]*\)\s*$/, "").trim();
+    const month = i > 0 ? rest.slice(i + 3).trim() : "";
+    if (!who && name && name !== "Your content") who = name;
+    title = month ? `${PUBLISH_MAILS[mail].title} — ${month}` : PUBLISH_MAILS[mail].title;
+  } else if (who) {
+    const w = escRe(who);
+    title = title
+      .replace(new RegExp(`\\s+[—–-]\\s+${w}$`), "")
+      .replace(new RegExp(`^${w}:\\s+`), "")
+      .replace(new RegExp(`${w}\\s+[—–]\\s+`), "")
+      .trim();
+  }
+  return `${INTERNAL_SUBJECT_PREFIX} ; ${who || "All clients"} ; ${title || PUBLISH_MAILS[mail].title}`;
+}
+
 export function numberedSubject(mail: PubMail, subject: string): string {
   const no = PUBLISH_MAILS[mail].no;
   return subject.startsWith(`[${no}]`) ? subject : `[${no}] ${subject}`;

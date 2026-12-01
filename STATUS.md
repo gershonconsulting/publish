@@ -1,5 +1,9 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-01 (v0.33.0 review emails show the post with its picture)
+Last updated: 2026-12-01 (v0.33.1 internal email subjects)
+
+## v0.33.1 — internal email subjects (Olivier 2026-12-01: "Subject should be Publish by Gershon AI ; Altavia ; Ready for publishing: 6 posts validated for all emails from social")
+- ✅ Every internal email (PUB-2xx, team copies of PUB-1xx): "Publish by Gershon AI ; <Client> ; <What>"; client taken out of the title; "All clients" when none; [PUB-xxx] prefix dropped from the subject (still in header/footer)
+- ✅ lib/publishing-mail.ts internalSubject (5 tests); client emails unchanged (clientSubject); tests 205/205, tsc clean
 
 ## v0.33.0 — review emails show the exact post, picture included (Olivier 2026-12-01, Altavia December 2026: "provide the exact post with the design … with the picture not just the text")
 - ✅ PUB-101 / PUB-102 / PUB-103: each post rendered as a LinkedIn card — author (person for an /in/ profile, else company), day, full text (PUB-101 used to cut at 1200 chars), picture via /api/media/:id?k=… ; pictures still to choose shown as the 3 options (review-token route); X version when different

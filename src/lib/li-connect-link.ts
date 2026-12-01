@@ -86,6 +86,7 @@ export async function remindLiExpiring(orgId: string, now = Date.now()): Promise
        <a href="${link}">${link}</a></p>`,
       "LI_PERSONAL_EXPIRING",
       { href: `${SITE}/publishing/accounts#li-links`, label: "Open Connections" },
+      { client: cl.name },
     );
     if (ok) {
       await prisma.orgSetting.upsert({

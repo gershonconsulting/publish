@@ -525,6 +525,7 @@ async function teamCheck(orgId: string, s: AutopilotSettings, w: PlanWindow): Pr
        <p><b>Nothing has been sent to ${c.clientType === "CAMPAIGN" ? "the client" : "anyone"}.</b> Check and edit the posts, <b>choose 1 of the 3 pictures on each</b>, then press <b>Send for review</b> in Content &amp; review when they are good.</p>`,
       "AUTOPILOT_TEAM_CHECK",
       { href: publishLink(`/publishing?client=${c.id}`), label: `Check ${c.name} in Publish` },
+      { client: c.name },
     );
     if (ok) { told.push(c.id); emailed = true; }
   }

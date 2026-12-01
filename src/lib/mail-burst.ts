@@ -60,7 +60,7 @@ export async function hold(orgId: string, ev: HeldEvent): Promise<boolean> {
   }
 }
 
-type Sender = (to: string, subject: string, html: string, cta: { href: string; label: string }, mail: PubMail, audience: "client" | "internal", key: string) => Promise<boolean>;
+type Sender = (to: string, subject: string, html: string, cta: { href: string; label: string }, mail: PubMail, audience: "client" | "internal", key: string, clientId: string | null) => Promise<boolean>;
 type ReadySender = (itemIds: string[], who: string) => Promise<boolean>;
 
 /** Send every held group whose window is over, as one email per (group, company, recipient). */
@@ -87,7 +87,7 @@ export async function flushHeld(orgId: string, send: Sender, sendReady: ReadySen
       const c = combineHeld(group);
       const mail = c.mail as PubMail;
       ok = await send(first.to, c.subject, c.html, c.cta, mail, first.audience,
-        mailIdempotencyKey(PUBLISH_MAILS[mail].no, now, [orgId, first.clientId, first.to, "held", c.idParts]));
+        mailIdempotencyKey(PUBLISH_MAILS[mail].no, now, [orgId, first.clientId, first.to, "held", c.idParts]), first.clientId ?? null);
     }
     if (!ok) continue; // kept: the next sweep tries again
     sent++;

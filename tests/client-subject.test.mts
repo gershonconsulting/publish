@@ -41,3 +41,22 @@ test("long posts are cut, no date falls back to title", () => {
   assert.match(html, /1\. Draft A/);
   assert.ok(html.includes("x".repeat(100) + "…") && !html.includes("x".repeat(101)));
 });
+
+// v0.33.1 — internal subject "Publish by Gershon AI ; <Client> ; <What>" (Olivier 2026-12-01).
+const { internalSubject } = ((m as any).default ?? m) as typeof m;
+test("Olivier's PUB-202 example", () => {
+  assert.equal(internalSubject("READY_FOR_PUBLISHING", "Ready for publishing: 6 posts validated", "Altavia"), "Publish by Gershon AI ; Altavia ; Ready for publishing: 6 posts validated");
+});
+test("client name moved out of the title", () => {
+  assert.equal(internalSubject("READY_FOR_PUBLISHING", "Ready for publishing: 6 posts validated — Altavia", "Altavia"), "Publish by Gershon AI ; Altavia ; Ready for publishing: 6 posts validated");
+  assert.equal(internalSubject("AUTOPILOT_TEAM_CHECK", "Autopilot: Altavia — December 2026 to check before the client", "Altavia"), "Publish by Gershon AI ; Altavia ; Autopilot: December 2026 to check before the client");
+  assert.equal(internalSubject("LI_PERSONAL_EXPIRING", "Altavia: Alexandre's LinkedIn connection has expired", "Altavia"), "Publish by Gershon AI ; Altavia ; Alexandre's LinkedIn connection has expired");
+});
+test("no single client → All clients; old [PUB-] prefix dropped; idempotent", () => {
+  const s = internalSubject("INVENTORY", "[PUB-201] Content inventory: 2 clients need attention");
+  assert.equal(s, "Publish by Gershon AI ; All clients ; Content inventory: 2 clients need attention");
+  assert.equal(internalSubject("INVENTORY", s, "Altavia"), s);
+});
+test("client validation email routed to the team", () => {
+  assert.equal(internalSubject("AUTOPILOT_MONTH", "Publish by Gershon.AI - Altavia (Alexandre) - December 2026"), "Publish by Gershon AI ; Altavia ; Autopilot month to validate — December 2026");
+});

@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "internal-subject", title: "Internal emails subject: \"Publish by Gershon AI ; <Client> ; <What>\"", version: "0.33.1", state: "done", since: "2026-12-01",
+    note: "Every email to the team (social@…): client in the 2nd part, \"All clients\" when none; client emails unchanged" },
   { id: "review-email-preview", title: "Client review emails show each post as it will look on LinkedIn — picture included, full text", version: "0.33.0", state: "done", since: "2026-12-01",
     note: "PUB-101/102/103: author line, full text (no 1200-char cut), picture or the 3 picture options, X version" },
   { id: "no-auto-schedule", title: "Approved client posts are no longer scheduled automatically — the team picks the date", version: "0.32.0", state: "validation", since: "2026-11-30",

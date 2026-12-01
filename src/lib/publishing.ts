@@ -41,7 +41,7 @@ import { withAuditBcc } from "@/lib/mail-bcc";
 import { sendResend } from "@/lib/resend-send";
 import { flushHeld, hold, markSent, shouldHold, shouldHoldOnArrival } from "@/lib/mail-burst";
 import { mailIdempotencyKey, sortedIds, type BurstMail } from "@/lib/mail-dedupe";
-import { PUBLISH_MAILS, PUBLISH_ORIGIN, PUBLISH_REPLY_TO, numberedSubject, publishFrom, publishHtml, publishLink, type MailAudience, type PubMail } from "@/lib/publishing-mail";
+import { PUBLISH_MAILS, PUBLISH_ORIGIN, PUBLISH_REPLY_TO, internalSubject, publishFrom, publishHtml, publishLink, type MailAudience, type PubMail } from "@/lib/publishing-mail";
 
 export const SITE = siteUrl();
 
@@ -534,12 +534,17 @@ export async function sendMail(
   cta: { href: string; label: string } | undefined,
   mail: PubMail,
   audience?: MailAudience,
-  opts: { idempotencyKey?: string } = {},
+  opts: { idempotencyKey?: string; client?: string | null; clientId?: string | null } = {},
 ): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || !to) return false;
   const aud = audience ?? PUBLISH_MAILS[mail].audience;
   try {
+    // v0.33.1: internal subject "Publish by Gershon AI ; <Client> ; <What>" (Olivier 2026-12-01).
+    let client = opts.client ?? null;
+    if (aud !== "client" && !client && opts.clientId) {
+      client = (await prisma.client.findFirst({ where: { id: opts.clientId }, select: { name: true } }).catch(() => null))?.name ?? null;
+    }
     // v0.11.3: Resend sends a given key only once within 24 h (PUB-212 once a day).
     // v0.18.6: lib/resend-send.ts retries 429/5xx/network 3x with that same key
     // (or one fresh UUID per email), so a retry never double-sends.
@@ -548,7 +553,8 @@ export async function sendMail(
       reply_to: PUBLISH_REPLY_TO,
       to: [to],
       // v0.16.1: client emails keep Olivier's fixed subject (clientSubject), no [PUB-1xx] prefix.
-      subject: aud === "client" ? subject : numberedSubject(mail, subject),
+      // v0.33.1: internal ones "Publish by Gershon AI ; <Client> ; <What>" (number stays in header/footer).
+      subject: aud === "client" ? subject : internalSubject(mail, subject, client),
       html: publishHtml(mail, aud, html, cta),
       tags: [{ name: "platform", value: "publish" }, { name: "email", value: PUBLISH_MAILS[mail].no.replace("-", "_") }],
     }), { idempotencyKey: opts.idempotencyKey, label: PUBLISH_MAILS[mail].no });
@@ -564,11 +570,11 @@ export async function alertTeam(
   html: string,
   mail: PubMail,
   link: { href?: string; label?: string } = {},
-  opts: { idempotencyKey?: (to: string | null) => string } = {},
+  opts: { idempotencyKey?: (to: string | null) => string; client?: string | null } = {},
 ): Promise<boolean> {
   const to = await teamRecipient(orgId);
   return sendMail(to, subject, html, { href: link.href || publishLink(), label: link.label || "Open in Publish" }, mail, "internal", {
-    idempotencyKey: opts.idempotencyKey?.(to),
+    idempotencyKey: opts.idempotencyKey?.(to), client: opts.client,
   });
 }
 
@@ -598,7 +604,7 @@ export async function burstSend(
     });
     if (held) return true;
   }
-  const ok = await sendMail(to, msg.subject, `${msg.intro || ""}${msg.html}`, msg.cta, mail, audience, { idempotencyKey: key });
+  const ok = await sendMail(to, msg.subject, `${msg.intro || ""}${msg.html}`, msg.cta, mail, audience, { idempotencyKey: key, clientId });
   if (ok && clientId) await markSent(orgId, mail, clientId, now);
   return ok;
 }
@@ -793,7 +799,7 @@ export async function sweep(orgId: string): Promise<{ missed: number; failed: nu
   try {
     await flushHeld(
       orgId,
-      (to, subject, html, cta, mail, audience, key) => sendMail(to, subject, html, cta, mail, audience, { idempotencyKey: key }),
+      (to, subject, html, cta, mail, audience, key, clientId) => sendMail(to, subject, html, cta, mail, audience, { idempotencyKey: key, clientId }),
       (ids, who) => notifyReadyForPublishing(orgId, ids, who, "approved one by one", { flush: true }),
     );
   } catch { /* held rows stay; the next sweep tries again */ }
@@ -1034,7 +1040,7 @@ export async function notifyReadyForPublishing(orgId: string, itemIds: string[],
   }
   const ok = await sendMail(
     to,
-    `Ready for publishing: ${items.length} post${items.length === 1 ? "" : "s"} validated — ${companies.join(", ")}`,
+    `Ready for publishing: ${items.length} post${items.length === 1 ? "" : "s"} validated`,
     `<p><b>${items.length} post${items.length === 1 ? " is" : "s are"} validated and ready for publishing</b> (${esc(how)} by ${esc(by)}).</p>
      <table style="border-collapse:collapse;font-size:13px">${rows}</table>
      ${items.length > 40 ? `<p>…and ${items.length - 40} more.</p>` : ""}
@@ -1042,7 +1048,7 @@ export async function notifyReadyForPublishing(orgId: string, itemIds: string[],
     { href: publishLink("/publishing/calendar", { client: clientIds.length === 1 ? clientIds[0] : null }), label: "Open the calendar in Publish" },
     "READY_FOR_PUBLISHING",
     undefined,
-    { idempotencyKey: key },
+    { idempotencyKey: key, client: companies.join(", ") },
   );
   if (ok && oneClient) await markSent(orgId, "READY_FOR_PUBLISHING", oneClient, now);
   return ok;

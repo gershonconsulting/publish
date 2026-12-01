@@ -39,8 +39,8 @@ import { objectivesFor, saveObjectives } from "@/lib/campaigns/objectives";
 import {
   addEvent, alertTeam, destinationsOf, esc, notifyReadyForPublishing, sendMail, validatorOf, getSettings, getTarget, LINKEDIN_MAX, MEDIA_SELECT, reviewToken, reviewUrl, scheduleItem, xLength, xMax,
 } from "@/lib/publishing";
-import { clientSubject, postsDigestHtml, publishLink } from "@/lib/publishing-mail";
-import { submitForReview } from "@/lib/publishing-review";
+import { clientSubject, publishLink } from "@/lib/publishing-mail";
+import { previewHtmlFor, submitForReview } from "@/lib/publishing-review";
 import { aboutOf } from "@/lib/reports/ops/intelligence";
 import { clean, fitTo } from "@/lib/x-fit";
 import { stripLinks } from "@/lib/x-links";
@@ -569,11 +569,12 @@ async function submitMonth(orgId: string, s: AutopilotSettings, w: PlanWindow): 
     const hi = v.name ? `Hi ${esc(v.name.split(/\s+/)[0])},` : "Hello,";
     const posts = (await prisma.contentItem.findMany({
       where: { organizationId: orgId, clientId, createdBy: AUTOPILOT, status: "IN_REVIEW", scheduledAt: { gte: w.from, lt: w.to } },
-      select: { title: true, text: true, scheduledAt: true },
+      select: { id: true, title: true, textX: true, platforms: true, text: true, scheduledAt: true },
       orderBy: { scheduledAt: "asc" },
     }))
       .slice(0, 31);
-    const list = postsDigestHtml(posts); // v0.23.2: full text of each post in the client email
+    // v0.33.0: each post as it will look on LinkedIn — picture included (v0.23.2 was text only).
+    const list = await previewHtmlFor(orgId, clientId, c.name, await reviewToken(orgId, clientId), posts);
     // v0.23.1: ONE PUB-103 per client per month (Resend 2026-11-17/18: Altavia got it twice).
     // Durable marker monthly_sent:<YYYY-MM>:<client> + Idempotency-Key publish-monthly-<client>-<YYYY-MM>.
     // Posts Autopilot adds to the month later are on the same review page; no new month email.

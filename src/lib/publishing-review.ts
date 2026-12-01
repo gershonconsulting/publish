@@ -11,13 +11,32 @@ import type { ReviseResult } from "@/lib/publishing-revise";
 import {
   addEvent, alertTeamBurst, burstSend, mediaCount, withCompanyTags, esc, getSettings, getTarget, notifyReadyForPublishing, quote, reviewToken, reviewUrl, sendMail, textProblems, validatorOf,
 } from "@/lib/publishing";
-import { PUBLISH_MAILS, clientSubject, postsDigestHtml, publishLink } from "@/lib/publishing-mail";
+import { PUBLISH_MAILS, PUBLISH_ORIGIN, clientSubject, postsDigestHtml, publishLink } from "@/lib/publishing-mail";
 import { markSent } from "@/lib/mail-burst";
 import { mailIdempotencyKey, sortedIds } from "@/lib/mail-dedupe";
 import { claimAnnouncement, releaseAnnouncement } from "@/lib/monthly-once-db";
 import { focusedReviewUrl } from "@/lib/review-focus";
-import { choiceCount, choicesFor, clientChoosePicture } from "@/lib/picture-choices";
+import { choiceCount, choicesFor, clientChoosePicture, previewPostsFor } from "@/lib/picture-choices";
+import { postsPreviewHtml, previewAuthor } from "@/lib/post-preview-mail";
 import { approveAllNote, approveBlock, pictureCount } from "@/lib/picture-choices-model";
+
+/** v0.33.0 — posts rendered as LinkedIn cards (author, full text, picture) for client emails. */
+export async function previewHtmlFor(
+  orgId: string,
+  clientId: string,
+  company: string | null | undefined,
+  token: string,
+  items: { id: string; title?: string | null; text: string; textX?: string | null; platforms?: string | null; scheduledAt?: Date | null }[],
+): Promise<string> {
+  try {
+    const t = await getTarget(orgId, clientId);
+    const who = previewAuthor(company, t.reviewerName, t.linkedinUrl);
+    return postsPreviewHtml(await previewPostsFor(orgId, items), { origin: PUBLISH_ORIGIN, reviewToken: token, ...who });
+  } catch (e) {
+    console.warn("[review] preview failed, text only", e);
+    return postsDigestHtml(items);
+  }
+}
 
 /** Default batch name, CloudCampaign-style: "<Company> — <Month YYYY>". */
 export function batchName(client: string, when = new Date()): string {
@@ -61,7 +80,7 @@ export async function submitForReview(
       subject,
       subjectMany: subject,
       intro: `<p>${hi}</p>`,
-      html: `<p>A new post is ready for your review${item.version > 1 ? ` (version ${item.version})` : ""}:</p>${quote(item.text)}
+      html: `<p>A new post is ready for your review${item.version > 1 ? ` (version ${item.version})` : ""} — exactly as it will appear:</p>${await previewHtmlFor(orgId, item.clientId, client?.name, token, [item])}
        <p>You can comment, ask for changes, or approve it — nothing is published before you approve.</p>`,
       // v0.25.1: the link opens on this post (it was the whole company).
       cta: { href: focusedReviewUrl(reviewUrl(token), { post: item.id }), label: "Review the post" },
@@ -113,7 +132,8 @@ export async function submitBatch(
       const token = await reviewToken(orgId, clientId);
       const hi = target.reviewerName ? `Hi ${esc(target.reviewerName.split(/\s+/)[0])},` : "Hello,";
       // v0.23.2: the posts' full text, not just their titles (Olivier 2026-11-23).
-      const list = postsDigestHtml(items.filter((i) => sent.includes(i.id)));
+      // v0.33.0: each post exactly as it will look — picture included (Olivier 2026-12-01).
+      const list = await previewHtmlFor(orgId, clientId, client?.name, token, items.filter((i) => sent.includes(i.id)));
       emailed = await sendMail(
         target.reviewerEmail,
         clientSubject(client?.name, v.isTeam ? null : target.reviewerName, firstPlanned ?? new Date()),

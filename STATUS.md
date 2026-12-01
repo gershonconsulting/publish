@@ -5,7 +5,7 @@ Last updated: 2026-12-01 (v0.33.0 review emails show the post with its picture)
 - ✅ PUB-101 / PUB-102 / PUB-103: each post rendered as a LinkedIn card — author (person for an /in/ profile, else company), day, full text (PUB-101 used to cut at 1200 chars), picture via /api/media/:id?k=… ; pictures still to choose shown as the 3 options (review-token route); X version when different
 - ✅ lib/post-preview-mail.ts (pure, 6 tests), previewPostsFor (picture-choices.ts), previewHtmlFor (publishing-review.ts; falls back to text-only on error)
 - ✅ tests 201/201, tsc clean, next build OK; no schema change
-- ❌ Live is still 0.31.0 (build 68): v0.32.0 + v0.33.0 deploy needs the social repo in the session
+- ✅ Live 2026-12-01: build 69 (0.33.0, with 0.32.0), merged publish@af0c263 — applies to every client (Olivier: "the same thing for all clients")
 
 ## v0.32.0 — no automatic scheduling of approved posts (Olivier 2026-11-30: "Il faut enlever le schedule automatique des posts approuvés" — Altavia: approved → scheduled next day)
 - ✅ Autopilot schedules approved posts by itself for INTERNAL companies only (lib/auto-schedule.ts). A client-approved (CAMPAIGN) post stays "Approved", planned day kept; the team schedules it (post panel → Schedule)

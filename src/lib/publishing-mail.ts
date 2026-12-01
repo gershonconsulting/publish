@@ -72,6 +72,9 @@ export const PUBLISH_MAILS = {
   AUTOPILOT_TEAM_CHECK: { no: "PUB-216", audience: "internal", title: "Autopilot month to check before the client" },
   // v0.25.0: every Monday, status of every Publish feature (🔴 started / 🟠 pending validation / 🟢 done) — to social@gershonconsulting.com.
   FEATURE_WEEKLY: { no: "PUB-217", audience: "internal", title: "Weekly feature status" },
+  // v0.34.0: someone signed in with LinkedIn on a client review link but is not one of the
+  // company's reviewers — the team allows or refuses them in Review access.
+  REVIEW_ACCESS: { no: "PUB-218", audience: "internal", title: "Review link access requested" },
   // A validation email (1xx) that goes to the team because the company has no
   // reviewer is re-labelled internal at send time, keeping its number.
 } as const satisfies Record<string, MailDef>;

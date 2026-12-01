@@ -1,5 +1,13 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-01 (v0.33.0 review emails show the post with its picture)
+Last updated: 2026-12-01 (v0.34.0 review links: LinkedIn sign-in, access check, log)
+
+## v0.34.0 — review links: LinkedIn sign-in, access check, log (Olivier 2026-12-01: "Approved by Olivier when it is done by the user is confusing … logged in using his LinkedIn connect … validate he has right to access … KEEP a log")
+- ✅ /review/ and /kb-review/ pages ask "Sign in with LinkedIn" first (same LinkedIn app + single callback, state mode "reviewer"; signed cookie pub_reviewer, 14 days; no Publish account). The typed "Your name" box is gone — names on approvals/verdicts are the LinkedIn name
+- ✅ Access (lib/review-access-model.ts, pure): client link → reviewer email (Connections), anyone at that email's company domain (not gmail & co.), people/emails/domains allowed in Review access. Others → "Access requested", PUB-218 to the team, nothing of the content returned. ki_ links → Gershon team only. A team member signed in to Publish sees a client link as PREVIEW (buttons off)
+- ✅ Log per company in org_settings review_log:<clientId|ws> (1000 lines): signed in, opened (once / 30 min), preview, refused, access asked/granted/refused, approved, approved all, changes asked, commented, picture chosen, knowledge correct/changes/edited — with IP country
+- ✅ Publish → Review access & log (client menu + workspace): requests (Allow / Refuse), who may open, add email/domain, the log. Approvals show "· signed in with LinkedIn" when verified
+- ✅ tests 208/208 (7 new), tsc clean, next build OK; no schema change
+- ❌ Companies with no reviewer email (e.g. Flying Secoya): their first visitors arrive as requests — allow them in Review access
 
 ## v0.33.0 — review emails show the exact post, picture included (Olivier 2026-12-01, Altavia December 2026: "provide the exact post with the design … with the picture not just the text")
 - ✅ PUB-101 / PUB-102 / PUB-103: each post rendered as a LinkedIn card — author (person for an /in/ profile, else company), day, full text (PUB-101 used to cut at 1200 chars), picture via /api/media/:id?k=… ; pictures still to choose shown as the 3 options (review-token route); X version when different

@@ -24,6 +24,8 @@
  *     URL, then the single-use OAuth state checked by takeState is the access)
  *   - /kb-review/ + /api/kb-review/ (v0.16.0: Knowledge validation, internal then client;
  *     ki_/kc_ token in the URL is the access, checked in the route)
+ *   - /api/review-auth/ (v0.34.0: a client reviewer's "Sign in with LinkedIn" — start + sign-out;
+ *     review pages and their APIs then check the LinkedIn identity against the company)
  *   - /api/cron/ (Bearer CRON_SECRET, checked in each route)
  *   - /api/matrix-stats (Client Platform Matrix feed; its secret is SHA-256-checked in the route)
  *   - /api/extension/version (public: the popup's update check)
@@ -47,7 +49,7 @@ const OPEN_PAGES = ["/login", "/review/", "/kb-review/", "/connect/", "/x-connec
 // their own credential (Bearer CRON_SECRET, or the extension's workspace /
 // gp_ token) and fail closed without it. v0.6.0: + the extension version check.
 // v0.11.1: + /api/matrix-stats (Client Platform Matrix feed; SHA-256-checked secret in the route).
-const OPEN_API = ["/api/auth/", "/api/ping", "/api/matrix-stats", "/api/review/", "/api/kb-review/", "/api/media/", "/api/connect/", "/api/x-connect/", "/api/li-connect/", "/api/cron/", "/api/extension/version", "/api/extension/publish/", "/api/publishing/oauth/x/callback", "/api/publishing/oauth/linkedin/callback"];
+const OPEN_API = ["/api/auth/", "/api/ping", "/api/matrix-stats", "/api/review/", "/api/kb-review/", "/api/review-auth/", "/api/media/", "/api/connect/", "/api/x-connect/", "/api/li-connect/", "/api/cron/", "/api/extension/version", "/api/extension/publish/", "/api/publishing/oauth/x/callback", "/api/publishing/oauth/linkedin/callback"];
 
 function startsWithAny(pathname: string, prefixes: string[]): boolean {
   return prefixes.some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p || pathname.startsWith(p + "/")));

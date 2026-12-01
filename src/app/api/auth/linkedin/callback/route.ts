@@ -62,6 +62,13 @@ export async function GET(request: NextRequest) {
   const appUrl = siteUrl();
 
   if (error) {
+    // v0.34.0: a reviewer who cancels on LinkedIn goes back to the review page, not to Settings.
+    try {
+      const st = JSON.parse(atob(state || "")) as { mode?: string; next?: string };
+      const { safeNext } = await import("@/lib/review-access-model");
+      const next = st.mode === "reviewer" ? safeNext(st.next) : null;
+      if (next) return NextResponse.redirect(`${appUrl}${next}${next.includes("?") ? "&" : "?"}signin_error=${encodeURIComponent("LinkedIn sign-in was cancelled.")}`);
+    } catch { /* not a reviewer state */ }
     const desc = request.nextUrl.searchParams.get("error_description") || error;
     return NextResponse.redirect(
       `${appUrl}/settings?error=${encodeURIComponent(desc)}`
@@ -87,6 +94,11 @@ export async function GET(request: NextRequest) {
   // PlatformConnection write happens.
   if (parsedState.mode === "login") {
     return finishSignIn(request, code, state);
+  }
+  // v0.34.0: a client reviewer signing in on a review link (no Publish account).
+  if (parsedState.mode === "reviewer") {
+    const { finishReviewerSignIn } = await import("@/lib/reviewer-flow");
+    return finishReviewerSignIn(request, code, state, appUrl);
   }
 
   // Client-connection flow. Loaded on demand so the sign-in path above never

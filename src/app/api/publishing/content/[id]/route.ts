@@ -27,6 +27,7 @@ import {
   MEDIA_SELECT, addEvent, getSettings, parsePlatforms, reviewToken, reviewUrl, rollUp, scheduleItem, textProblems, unscheduleItem,
   PUBLISHING_CLIENT_WHERE, notifyReadyForPublishing } from "@/lib/publishing";
 import { submitForReview } from "@/lib/publishing-review";
+import { deletePostMentions, getPostMentions, savePostMentions } from "@/lib/mentions";
 
 function bad(error: string, status = 400) {
   return NextResponse.json({ success: false, error }, { status });
@@ -54,7 +55,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const item = await load(c.orgId, id);
   if (!item) return bad("Not found", 404);
   const link = item.clientId ? reviewUrl(await reviewToken(c.orgId, item.clientId)) : null;
-  return NextResponse.json({ success: true, data: { item, reviewUrl: link, canWrite: c.canWrite } });
+  // v0.33.0: the LinkedIn pages picked with "@" for this post.
+  const mentions = await getPostMentions(c.orgId, item.id).catch(() => []);
+  return NextResponse.json({ success: true, data: { item, reviewUrl: link, canWrite: c.canWrite, mentions } });
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -94,6 +97,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
           }
         }
         await prisma.contentItem.update({ where: { id: item.id }, data });
+        // v0.33.0: "@" pages picked in the editor are kept with the post (only those still in the text).
+        await savePostMentions(c.orgId, item.id, [text, textX || ""], b.mentions);
         if (wordingChanged) await addEvent(c.orgId, item.id, item.version + 1, "edited", "team", c.name, `Version ${item.version + 1}`);
         break;
       }
@@ -179,6 +184,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
   if (!item) return bad("Not found", 404);
   if (item.deliveries.some((d) => d.status === "POSTING")) return bad("It is being published right now.", 409);
   await prisma.contentItem.delete({ where: { id: item.id } });
+  await deletePostMentions(c.orgId, item.id);
   // v0.28.0 (Olivier 2026-11-25, Altavia holidays): a deleted planned post leaves its day
   // empty on purpose — Autopilot / Fill the gap must not write a new post for it the next day.
   let keptEmpty: string | null = null;

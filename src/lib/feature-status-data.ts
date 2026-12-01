@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "page-mentions", title: "@ mentions of company pages in the post editor (LinkedIn) — suggestions, saved with the post, real clickable tag when published", version: "0.33.0", state: "validation", since: "2026-12-01",
+    note: "Olivier 2026-12-01. Warning in the editor when an @name was typed without picking a page (plain text on LinkedIn) or the network can't tag it" },
   { id: "no-auto-schedule", title: "Approved client posts are no longer scheduled automatically — the team picks the date", version: "0.32.0", state: "validation", since: "2026-11-30",
     note: "Olivier 2026-11-30 (Altavia: approved post went out the next day). Posts the system had already scheduled go back to Approved; INTERNAL Autopilot companies unchanged" },
   { id: "approvals-editable", title: "Approvals editable (name, posts, edit a post in place); posts in a link go straight to \"Waiting for approval\"; no automatic rewrite from client comments", version: "0.31.0", state: "validation", since: "2026-11-30",

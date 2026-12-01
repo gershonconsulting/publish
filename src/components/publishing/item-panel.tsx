@@ -9,6 +9,8 @@
 import { callApi } from "@/lib/api-call";
 import { PictureOptions } from "@/components/publishing/picture-options";
 import { ClientPictureChoices } from "@/components/publishing/client-picture-choices";
+import { MentionTextarea } from "@/components/publishing/mention-textarea";
+import type { PageMention } from "@/lib/mentions-model";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Check, Copy, ExternalLink, Loader2, MessageSquare, RotateCcw, Send, Trash2, Undo2, X } from "lucide-react";
 import {
@@ -32,6 +34,7 @@ export function ItemPanel({
   const [choicesKey, setChoicesKey] = useState(0); // v0.27.0: reload the client-choice pictures
   const [text, setText] = useState("");
   const [textX, setTextX] = useState("");
+  const [mentions, setMentions] = useState<PageMention[]>([]); // v0.33.0: "@" pages picked for this post
   const [title, setTitle] = useState("");
   const [platforms, setPlatforms] = useState<Net[]>([]);
   const [clientId, setClientId] = useState<string>("");
@@ -46,7 +49,8 @@ export function ItemPanel({
   const load = useCallback(async () => {
     const j = await callApi(`/api/publishing/content/${id}`, { cache: "no-store" });
     if (!j.success) { setErr((j.error as string) || "Could not load."); return; }
-    const d = j.data as { item: Item; reviewUrl: string };
+    const d = j.data as { item: Item; reviewUrl: string; mentions?: PageMention[] };
+    setMentions(d.mentions || []);
     const it: Item = d.item;
     setItem(it);
     setReviewUrl(d.reviewUrl);
@@ -186,7 +190,18 @@ export function ItemPanel({
               </label>
             ))}
           </div>
-          <textarea disabled={!editable} value={text} onChange={(e) => setText(e.target.value)} rows={8} className="w-full text-sm border border-gray-300 rounded-lg p-3 disabled:bg-gray-50" />
+          <MentionTextarea
+            disabled={!editable}
+            value={text}
+            onChange={setText}
+            mentions={mentions}
+            onMentionsChange={setMentions}
+            rows={8}
+            platforms={platforms}
+            hasXVersion={!!textX.trim()}
+            clientId={clientId || null}
+            className="w-full text-sm border border-gray-300 rounded-lg p-3 disabled:bg-gray-50"
+          />
           <div className="flex gap-3">
             {platforms.includes("LINKEDIN") && <Counter n={liLength(text)} max={limits.linkedin} label="LinkedIn" />}
             {platforms.includes("TWITTER") && <Counter n={xLength(xText)} max={limits.x} label="X" />}
@@ -239,7 +254,7 @@ export function ItemPanel({
               <button
                 disabled={busy}
                 className={`${btn} bg-gray-900 text-white border-gray-900`}
-                onClick={() => run("edit", { text, textX, platforms, title, clientId: clientId || null })}
+                onClick={() => run("edit", { text, textX, platforms, title, clientId: clientId || null, mentions })}
               >
                 <Check size={12} /> Save changes
               </button>

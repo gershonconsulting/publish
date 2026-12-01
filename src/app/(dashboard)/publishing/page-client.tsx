@@ -24,6 +24,8 @@ import {
   type ClientLite, type Item, type LiveAll, type Net, type Prepared,
 } from "@/components/publishing/shared";
 import { ItemPanel } from "@/components/publishing/item-panel";
+import { MentionTextarea } from "@/components/publishing/mention-textarea";
+import type { PageMention } from "@/lib/mentions-model";
 
 type Limits = { x: number; linkedin: number; images: number; requireImage: boolean };
 type Feed = { items: Item[]; clients: ClientLite[]; live: LiveAll; limits: Limits; canWrite: boolean; chromes?: { online: number; total: number; problems: number } | null };
@@ -172,6 +174,7 @@ function Composer({
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [textX, setTextX] = useState("");
+  const [mentions, setMentions] = useState<PageMention[]>([]); // v0.33.0
   const [platforms, setPlatforms] = useState<Net[]>(["LINKEDIN", "TWITTER"]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -208,7 +211,7 @@ function Composer({
       const j = await callApi("/api/publishing/content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId: clientId || null, title, text, textX, platforms }),
+        body: JSON.stringify({ clientId: clientId || null, title, text, textX, platforms, mentions }),
       });
       if (!j.success) throw new Error((j.error as string) || "Could not save.");
       id = (j.data as { id: string }).id;
@@ -246,7 +249,18 @@ function Composer({
           ))}
         </div>
       </div>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={7} placeholder="The post…" className="w-full text-sm border border-gray-300 rounded-lg p-3" />
+      <MentionTextarea
+        value={text}
+        onChange={setText}
+        mentions={mentions}
+        onMentionsChange={setMentions}
+        rows={7}
+        placeholder="The post… (type @ to tag a LinkedIn page)"
+        platforms={platforms}
+        hasXVersion={!!textX.trim()}
+        clientId={clientId || null}
+        className="w-full text-sm border border-gray-300 rounded-lg p-3"
+      />
       <div className="flex gap-3 mb-2">
         {platforms.includes("LINKEDIN") && <Counter n={liLength(text)} max={limits.linkedin} label="LinkedIn" />}
         {platforms.includes("TWITTER") && <Counter n={xLength(xText)} max={limits.x} label="X" />}

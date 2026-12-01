@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
   if (c instanceof NextResponse) return c;
   try {
     const b = (await req.json().catch(() => null)) as
-      | { clientId?: string; title?: string; text?: string; textX?: string; platforms?: unknown; submit?: boolean; approve?: boolean }
+      | { clientId?: string; title?: string; text?: string; textX?: string; platforms?: unknown; submit?: boolean; approve?: boolean; mentions?: unknown }
       | null;
     const text = (b?.text || "").replace(/\r\n/g, "\n").trim();
     if (!text) return NextResponse.json({ success: false, error: "Write something first." }, { status: 400 });
@@ -147,6 +147,11 @@ export async function POST(req: NextRequest) {
       },
     });
     await addEvent(c.orgId, item.id, 1, "created", "team", c.name);
+    // v0.33.0: "@" pages picked in the editor.
+    if (b?.mentions) {
+      const { savePostMentions } = await import("@/lib/mentions");
+      await savePostMentions(c.orgId, item.id, [draft.text, draft.textX || ""], b.mentions);
+    }
     if (b?.approve) {
       await addEvent(c.orgId, item.id, 1, "approved", "team", c.name, "Approved internally");
       await notifyReadyForPublishing(c.orgId, [item.id], c.name, "approved internally");

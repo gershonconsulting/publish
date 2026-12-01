@@ -1,5 +1,14 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-11-30 (v0.32.0 no automatic scheduling of approved posts)
+Last updated: 2026-12-01 (v0.33.0 @ mentions of company pages)
+
+## v0.33.0 — @ mentions of company pages in the editor (Olivier 2026-12-01, LinkedIn first)
+- ✅ Post editor (new post + post panel, also used by Approvals → Edit post): type @ + first letters → LinkedIn pages with logo (when LinkedIn gives it) and page address / page id; ↑↓ Enter/Tab to pick, Esc to close
+- ✅ Suggestions: pages used before (li_mention_lib) → our companies' @tag pages → pages of every LinkedIn connection → learned page names → LinkedIn organization lookup by page address (vanity guesses from the name, or a pasted linkedin.com/company/… URL). LinkedIn has no public page-name search
+- ✅ Picked pages saved per post in org_settings post_mentions:<contentId> (no schema change), kept through draft / edit / schedule; pruned to the @names still in the text
+- ✅ Publishing: API route → little-text mention @[Name](urn) for every picked page + company tag (longest name first); Chrome extension route → segments typed and picked from LinkedIn's list (existing extension 0.3.0, matches by name)
+- ✅ Editor warnings: @name typed without a pick = plain text on LinkedIn; company tag without page id; post not going to LinkedIn; main text used on X (X tags are @handles)
+- ✅ tests 202/202 (mentions 7), tsc clean
+- ❌ Extension route picks by name in LinkedIn's list — two pages with the exact same name may pick the wrong one (API route uses the page id)
 
 ## v0.32.0 — no automatic scheduling of approved posts (Olivier 2026-11-30: "Il faut enlever le schedule automatique des posts approuvés" — Altavia: approved → scheduled next day)
 - ✅ Autopilot schedules approved posts by itself for INTERNAL companies only (lib/auto-schedule.ts). A client-approved (CAMPAIGN) post stays "Approved", planned day kept; the team schedules it (post panel → Schedule)

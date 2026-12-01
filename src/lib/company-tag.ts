@@ -89,6 +89,8 @@ export function liCommentary(text: string, mentions: { name: string; urn: string
       .join("");
   const ms = mentions.filter((m) => m.name.trim() && /^urn:li:(organization|person):\d+|^urn:li:person:[\w-]+$/.test(m.urn));
   if (!ms.length) return plain(text);
+  // v0.33.0: longest name first, so "@Altavia North America" wins over "@Altavia".
+  ms.sort((a, b) => b.name.trim().length - a.name.trim().length);
   const re = new RegExp(ms.map((m) => `@${reEsc(m.name.trim())}(?![\\p{L}\\p{N}_])`).join("|"), "giu");
   let out = "";
   let last = 0;

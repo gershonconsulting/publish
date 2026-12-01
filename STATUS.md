@@ -7,6 +7,7 @@ Last updated: 2026-12-01 (v0.34.0 review links: LinkedIn sign-in, access check, 
 - ✅ Log per company in org_settings review_log:<clientId|ws> (1000 lines): signed in, opened (once / 30 min), preview, refused, access asked/granted/refused, approved, approved all, changes asked, commented, picture chosen, knowledge correct/changes/edited — with IP country
 - ✅ Publish → Review access & log (client menu + workspace): requests (Allow / Refuse), who may open, add email/domain, the log. Approvals show "· signed in with LinkedIn" when verified
 - ✅ tests 208/208 (7 new), tsc clean, next build OK; no schema change
+- ✅ Live 2026-12-01: build 70 (0.34.0), merged publish@e7753ce, deployed social deploy/publish@faf6127. Checked live: anonymous → 401 sign in (no content), team → preview + POST 403, Altavia log + rules (arouleau@altavia.co, altavia.co)
 - ❌ Companies with no reviewer email (e.g. Flying Secoya): their first visitors arrive as requests — allow them in Review access
 
 ## v0.33.0 — review emails show the exact post, picture included (Olivier 2026-12-01, Altavia December 2026: "provide the exact post with the design … with the picture not just the text")

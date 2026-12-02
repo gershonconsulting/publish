@@ -167,11 +167,11 @@ export function Sidebar() {
       {/* User footer */}
       <div className="px-3 py-3 border-t border-[#1F2229]">
         <div className="flex items-center gap-2.5 px-2 py-1.5">
-          <div className="w-8 h-8 rounded-full bg-[#2A2E37] text-white text-xs font-semibold flex items-center justify-center flex-shrink-0">
+          <div className="w-[34px] h-[34px] rounded-full bg-[#2A2E37] text-white text-[15px] font-semibold flex items-center justify-center flex-shrink-0">
             {initials(session?.user?.name, session?.user?.email)}
           </div>
           <div className="flex-1 min-w-0 leading-tight">
-            <div className="text-[13px] font-medium text-white truncate">{session?.user?.name}</div>
+            <div className="text-[17px] font-bold leading-[1.25] text-white truncate" title={session?.user?.name ?? undefined}>{session?.user?.name}</div>
             <div className="text-xs text-[#8E949F] truncate capitalize">{role}</div>
           </div>
           <button

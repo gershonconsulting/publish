@@ -1,6 +1,8 @@
 # Publish (publish.gershon.ai) — status
 Last updated: 2026-12-02 (v0.36.0 @ mentions of company pages)
 
+- ❌ 2026-12-02 branch ui/bigger-user-name, PR waiting for Olivier's OK: signed-in name in the header is now bigger/bold/dark (was 13px medium white). CSS only.
+
 ## v0.36.0 — @ mentions of company pages in the editor (Olivier 2026-12-01, LinkedIn first; PR #60 approved "All ok" 2026-12-02, merged with main as 0.36.0 because 0.33.0–0.35.0 shipped meanwhile)
 - ✅ Post editor (new post + post panel, also used by Approvals → Edit post): type @ + first letters → LinkedIn pages with logo (when LinkedIn gives it) and page address / page id; ↑↓ Enter/Tab to pick, Esc to close
 - ✅ Suggestions: pages used before (li_mention_lib) → our companies' @tag pages → pages of every LinkedIn connection → learned page names → LinkedIn organization lookup by page address (vanity guesses from the name, or a pasted linkedin.com/company/… URL). LinkedIn has no public page-name search

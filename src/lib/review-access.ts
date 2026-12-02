@@ -13,7 +13,7 @@ import prisma from "@/lib/db-raw";
 import { getSession } from "@/lib/auth";
 import { readRequestContext } from "@/lib/linkedin-login-flow";
 import { getTarget, alertTeam, esc } from "@/lib/publishing";
-import { PUBLISH_MAILS, publishLink } from "@/lib/publishing-mail";
+import { PUBLISH_MAILS, pubSubject, publishLink } from "@/lib/publishing-mail";
 import { mailIdempotencyKey } from "@/lib/mail-dedupe";
 import { REVIEWER_COOKIE, readReviewer } from "@/lib/reviewer-session";
 import {
@@ -151,7 +151,7 @@ async function tellTeam(link: { orgId: string; clientIds: string[]; label: strin
   const href = publishLink("/review-access", { client });
   return alertTeam(
     link.orgId,
-    `${link.company || "A company"}: ${who.name || who.email || "someone"} asks to open the review link`,
+    pubSubject(link.company, "Review link access requested", [who.name || who.email || "Unknown person"]),
     `<p><b>${esc(who.name || "Unknown name")}</b>${who.email ? ` (${esc(who.email)})` : ""} signed in with LinkedIn on the <b>${esc(link.label)}</b> link of <b>${esc(link.company || "")}</b>, but is not one of the company's reviewers.</p>
      <p>They see “access requested” and cannot read or approve anything until you allow them. Allow or refuse in Publish → Review access.</p>`,
     "REVIEW_ACCESS",
@@ -160,7 +160,7 @@ async function tellTeam(link: { orgId: string; clientIds: string[]; label: strin
   );
 }
 
-// ── Team side (Publish → Review access) ───────────────────────────────────────────
+// ── Team side (Publish → Review access) ─────────────────────────────────────────────
 
 export type AccessOverview = {
   scope: string;

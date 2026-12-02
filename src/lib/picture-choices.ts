@@ -92,3 +92,20 @@ export async function clientChoosePicture(orgId: string, itemId: string, choiceI
   await addEvent(orgId, itemId, item.version, "comment", "client", who, `Chose picture ${i + 1} of ${list.length}.`);
   return null;
 }
+
+/**
+ * v0.33.0 — the posts as the client email shows them (picture + full text):
+ * media keys and pending picture choices for each post.
+ */
+export async function previewPostsFor<T extends { id: string }>(orgId: string, items: T[]): Promise<(T & { media: { id: string; key: string }[]; choices: { id: string; label?: string | null }[] })[]> {
+  const ids = items.map((i) => i.id);
+  const media = ids.length
+    ? await prisma.contentMedia.findMany({ where: { contentId: { in: ids } }, select: { id: true, key: true, contentId: true }, orderBy: { position: "asc" } })
+    : [];
+  const ch = await choicesFor(orgId, ids);
+  return items.map((it) => ({
+    ...it,
+    media: media.filter((m) => m.contentId === it.id).map((m) => ({ id: m.id, key: m.key })),
+    choices: (ch[it.id] || []).map((c) => ({ id: c.id, label: c.label || null })),
+  }));
+}

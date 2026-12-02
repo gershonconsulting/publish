@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, MessageSquare, PencilLine } from "lucide-react";
+import { GateScreen, ViewerBar, gateOf, type GateState, type Viewer } from "@/components/review/review-gate";
 
 type Verdict = { status: "ok" | "changes"; comment: string; name: string | null; at: string; fp: string };
 type Section = {
@@ -17,9 +18,7 @@ type Section = {
   source: "ai" | "manual"; updatedAt: string | null; status: "pending" | "ok" | "changes"; verdict: Verdict | null;
 };
 type Summary = { total: number; ok: number; changes: number; pending: number; complete: boolean };
-type Data = { level: "internal" | "client"; client: string; logoUrl: string | null; agency: string; open: boolean; sections: Section[]; summary: Summary };
-
-const NAME_KEY = "review_name";
+type Data = { level: "internal" | "client"; client: string; logoUrl: string | null; agency: string; open: boolean; sections: Section[]; summary: Summary; viewer?: Viewer | null };
 const HINT: Record<Section["kind"], string> = {
   valueProp: "What you sell, to whom, and why you win. Every post we write carries it.",
   competitive: "Who you compete with and how we position you against them.",
@@ -51,30 +50,30 @@ function fmt(iso: string | null) {
 export function KbReviewClient({ token }: { token: string }) {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [gate, setGate] = useState<GateState | null>(null);
 
   const load = useCallback(async () => {
     try {
       const r = await fetch(`/api/kb-review/${token}`, { cache: "no-store" });
       const j = await r.json();
-      if (j?.success) { setData(j.data); setErr(null); }
+      // v0.34.0: LinkedIn sign-in and access check first.
+      const g = j?.success ? null : gateOf(j);
+      if (g) { setGate(g); setData(null); return; }
+      if (j?.success) { setData(j.data); setErr(null); setGate(null); }
       else setErr(j?.error || "This review link is not valid.");
     } catch { setErr("Could not load."); }
   }, [token]);
 
   useEffect(() => {
     void load();
-    try { setName(localStorage.getItem(NAME_KEY) || ""); } catch {}
+    try { localStorage.removeItem("review_name"); } catch {}
   }, [load]);
 
-  function rememberName(v: string) {
-    setName(v);
-    try { localStorage.setItem(NAME_KEY, v); } catch {}
-  }
-
+  if (gate) return <GateScreen gate={gate} what={token.startsWith("ki_") ? "internal knowledge check" : "knowledge review"} />;
   if (err && !data) return <Center><p className="text-gray-700">{err}</p></Center>;
   if (!data) return <Center><Loader2 className="animate-spin text-gray-400" /></Center>;
   const internal = data.level === "internal";
+  const canAct = !!data.viewer?.canAct;
 
   if (!data.open) {
     return (
@@ -97,11 +96,8 @@ export function KbReviewClient({ token }: { token: string }) {
             <div className="text-xs text-gray-500">{data.agency} · {internal ? "internal knowledge check" : "knowledge review"}</div>
             <h1 className="text-2xl font-bold text-gray-900">What we know about {data.client}</h1>
           </div>
-          <label className="text-xs text-gray-600">
-            Your name
-            <input value={name} onChange={(e) => rememberName(e.target.value)} placeholder="So we know who replied" className="block mt-1 text-sm border border-gray-300 rounded-md px-2 py-1 w-48" />
-          </label>
         </div>
+        <div className="max-w-3xl mx-auto px-4 pb-3"><ViewerBar viewer={data.viewer} /></div>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-6 space-y-5">
@@ -128,10 +124,10 @@ export function KbReviewClient({ token }: { token: string }) {
         </div>
 
         {data.sections.map((sec) => (
-          <SectionCard key={sec.id} sec={sec} token={token} name={name} internal={internal} onDone={load} />
+          <SectionCard key={sec.id} sec={sec} token={token} internal={internal} canAct={canAct} onDone={load} />
         ))}
         <p className="text-[11px] text-gray-400 text-center">
-          This private link is for {internal ? `the ${data.agency || "Gershon"} team` : data.client} only.
+          This private link is for {internal ? `the ${data.agency || "Gershon"} team` : data.client} only. Every sign-in and answer is recorded.
         </p>
       </main>
     </div>
@@ -148,7 +144,7 @@ function Badge({ status }: { status: Section["status"] }) {
   return <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-50 text-gray-600 border border-gray-200">To check</span>;
 }
 
-function SectionCard({ sec, token, name, internal, onDone }: { sec: Section; token: string; name: string; internal: boolean; onDone: () => void }) {
+function SectionCard({ sec, token, internal, canAct, onDone }: { sec: Section; token: string; internal: boolean; canAct: boolean; onDone: () => void }) {
   const [mode, setMode] = useState<"none" | "changes" | "edit">("none");
   const [comment, setComment] = useState("");
   const [text, setText] = useState(sec.text);
@@ -163,7 +159,7 @@ function SectionCard({ sec, token, name, internal, onDone }: { sec: Section; tok
       const r = await fetch(`/api/kb-review/${token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ section: sec.id, status, comment: status === "changes" ? comment : "", name, ...(withText ? { text } : {}) }),
+        body: JSON.stringify({ section: sec.id, status, comment: status === "changes" ? comment : "", ...(withText ? { text } : {}) }),
       });
       const j = await r.json();
       if (!j?.success) throw new Error(j?.error || "Could not send.");
@@ -206,7 +202,7 @@ function SectionCard({ sec, token, name, internal, onDone }: { sec: Section; tok
           <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={4} placeholder="What is wrong or missing?" className="w-full border border-gray-300 rounded-lg p-2 text-sm" />
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        {canAct && <div className="flex flex-wrap items-center gap-2">
           {mode === "edit" ? (
             <>
               <button disabled={busy || !text.trim()} onClick={() => send("ok", true)} className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-emerald-600 rounded-lg disabled:opacity-50">
@@ -237,7 +233,7 @@ function SectionCard({ sec, token, name, internal, onDone }: { sec: Section; tok
             </>
           )}
           {msg && <span className="text-xs text-gray-600">{msg}</span>}
-        </div>
+        </div>}
       </div>
     </article>
   );

@@ -8,11 +8,15 @@ Two families: **1xx = client emails**, **2xx = internal emails**. Code: `src/lib
 - From (internal): `"GC Publish · publish.gershon.ai" <publish@gershon.ai>`
 - From (client):   `"GC Publish · publish.gershon.ai" <publish@gershon.ai>` (v0.11.2; was `"Gershon Consulting · publish.gershon.ai"`)
 - Reply-To: social@gershonconsulting.com · BCC audit copy: social@gershonconsulting.com
-- Internal emails: subject starts with the number: `[PUB-201] Content inventory: …`
-- Client emails (PUB-101…106, v0.16.1, Olivier 2026-11-10): subject is always
-  `Publish by Gershon.AI - <Company> (<validator first name>) - <Month to post>`, (v0.23.2, Olivier 2026-11-23; was "Gershon Consulting Publish")
-  e.g. `Publish by Gershon.AI - Altavia (Alexandre) - November 2026` — no number in the
-  subject (it stays in the body header/footer). Built by `clientSubject()` in lib/publishing-mail.ts.
+- Subjects (v0.34.1, Gershon.AI email subject standard, Olivier "OK all" 2026-12-01) — EVERY email:
+  `Publish by Gershon.AI - <CLIENT> - <What the email is about> - <el1 · el2>`.
+  CLIENT = company, never a person (the person is an element); `All clients` for multi-client mail,
+  `Gershon Consulting` for Gershon's own operations. Problems start the elements with `⚠ `.
+  No prefixes: the PUB-xxx number is only in the body header/footer.
+  e.g. client `Publish by Gershon.AI - Altavia - December 2026 posts for review - Alexandre · 6 posts`,
+  internal `Publish by Gershon.AI - All clients - Posts not published Dec 1 - ⚠ 13 posts`.
+  Built by `pubSubject()` / `clientSubject()` in lib/publishing-mail.ts on top of lib/ga-subject.js
+  (identical copy of gershonconsulting/radar supabase/functions/_shared/ga-subject.js).
 - Header + footer name publish.gershon.ai, the number and Client/Internal; every link opens publish.gershon.ai
   on the right client (`?client=`) and post (`?item=`). Client review pages: `publish.gershon.ai/review/<token>`.
 

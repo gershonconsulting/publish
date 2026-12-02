@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { callApi } from "@/lib/api-call";
 
-type Opt = { id: string; label: string; thumb: string; title: string; credit: string; license: string; page: string; ai: boolean };
+type Opt = { id: string; source?: string; label: string; thumb: string; title: string; credit: string; license: string; page: string; ai: boolean };
 
 export function PictureOptions({ itemId, hasPicture, disabled, onChosen, onSentToClient }: { itemId: string; hasPicture: boolean; disabled?: boolean; onChosen: () => void; onSentToClient?: () => void }) {
   const [open, setOpen] = useState(!hasPicture);
@@ -52,7 +52,7 @@ export function PictureOptions({ itemId, hasPicture, disabled, onChosen, onSentT
   if (!open) {
     return (
       <button type="button" disabled={disabled} onClick={() => { setOpen(true); if (!opts) load(); }} className="text-[11px] text-blue-700 hover:underline mt-1">
-        {hasPicture ? "Choose another picture (3 options, real photos first)" : "Choose the picture (3 options)"}
+        {hasPicture ? "Choose another picture (3 options, client's pictures first)" : "Choose the picture (3 options)"}
       </button>
     );
   }
@@ -61,7 +61,7 @@ export function PictureOptions({ itemId, hasPicture, disabled, onChosen, onSentT
   return (
     <div className="mt-2 border border-gray-200 rounded-lg p-2 bg-gray-50">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="text-[11px] font-medium text-gray-700">Pick one of these 3 — real photos first, AI only when nothing matched</div>
+        <div className="text-[11px] font-medium text-gray-700">Pick one of these 3 — the client&apos;s own pictures first, then real photos, AI only when nothing matched</div>
         {hasPicture && <button type="button" onClick={() => setOpen(false)} className="text-[11px] text-gray-500 hover:underline">Close</button>}
       </div>
       <form
@@ -82,8 +82,10 @@ export function PictureOptions({ itemId, hasPicture, disabled, onChosen, onSentT
             <div key={o.id} className="flex flex-col">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={o.thumb} alt={o.title} className="w-full aspect-[4/3] object-cover rounded border border-gray-200 bg-white" />
-              <div className={`text-[10px] mt-1 ${o.ai ? "text-amber-700" : "text-green-700"}`}>{i + 1}. {o.label}</div>
-              {!o.ai && (
+              <div className={`text-[10px] mt-1 ${o.ai ? "text-amber-700" : o.source === "library" ? "text-violet-700 font-medium" : "text-green-700"}`}>{i + 1}. {o.label}</div>
+              {/* v0.35.0: the client's own picture — its name, no external page. */}
+              {o.source === "library" && <div className="text-[10px] text-gray-500 truncate" title={o.title}>{o.title || o.credit}</div>}
+              {!o.ai && o.source !== "library" && (
                 <a href={o.page} target="_blank" rel="noreferrer" className="text-[10px] text-gray-500 truncate hover:underline">
                   {o.credit || "source"}{o.license ? ` · ${o.license}` : ""}
                 </a>

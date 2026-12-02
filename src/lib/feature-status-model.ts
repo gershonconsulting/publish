@@ -4,6 +4,7 @@
  * last 7 days are marked NEW; green items older than 30 days are folded into a count.
  */
 import type { Feature, FeatureState } from "./feature-status-data";
+import { GERSHON_OPS, pubSubject } from "./publishing-mail";
 
 const DAY = 86400000;
 export const STATES: FeatureState[] = ["started", "validation", "done"];
@@ -43,7 +44,8 @@ const escH = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").repla
 
 export function featureStatusSubject(list: Feature[], label: string, now = Date.now()): string {
   const c = featureCounts(list, now);
-  return `Publish Feature Status — ${label} · 🔴 ${c.started} started · 🟠 ${c.validation} pending validation · 🟢 ${c.doneThisWeek} done this week`;
+  // v0.34.1 subject standard: Gershon's own operations → "Gershon Consulting".
+  return pubSubject(GERSHON_OPS, `Feature status ${label}`, [`🔴 ${c.started} started`, `🟠 ${c.validation} pending validation`, `🟢 ${c.doneThisWeek} done this week`]);
 }
 
 export function featureStatusHtml(list: Feature[], label: string, now = Date.now()): string {

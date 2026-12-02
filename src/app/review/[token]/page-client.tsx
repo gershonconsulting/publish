@@ -10,19 +10,18 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, CheckCheck, Loader2, MessageSquare, PencilLine } from "lucide-react";
 import { ReviewBadge } from "@/components/publishing/shared";
 import { approvableIds, lastSubmitted, latestBatch } from "@/lib/review-focus";
+import { GateScreen, ViewerBar, gateOf, type GateState, type Viewer } from "@/components/review/review-gate";
 
 type Comment = { id: string; authorName: string | null; authorRole: "team" | "client"; kind: string; body: string | null; version: number; createdAt: string };
 type Item = {
   id: string; title: string | null; text: string; textX: string | null; platforms: string; status: string; scheduledAt: string | null;
-  version: number; approvedAt: string | null; approvedBy: string | null; updatedAt: string; comments: Comment[];
+  version: number; approvedAt: string | null; approvedBy: string | null; approvedVerified?: boolean; updatedAt: string; comments: Comment[];
   deliveries: { platform: string; status: string; postUrl: string | null; postedAt: string | null }[];
   media: { id: string; key: string; position: number; width: number | null; height: number | null }[];
   /** v0.27.0: pictures the client chooses from (one becomes the post's picture). */
   pictureChoices?: { id: string; width: number | null; height: number | null; url: string }[];
 };
-type Data = { client: string; logoUrl: string | null; agency: string; approvalName?: string | null; items: Item[] };
-
-const NAME_KEY = "review_name";
+type Data = { client: string; logoUrl: string | null; agency: string; approvalName?: string | null; items: Item[]; viewer?: Viewer | null; hasLibrary?: boolean };
 
 /** Batch a post was sent in (v4.41.0): the latest "submitted" event's
  *  "batch:<name>", else "<Company> — <Month YYYY>" of its planned date. */
@@ -43,7 +42,7 @@ function fmt(iso: string | null) {
 export function ReviewClient({ token, focusBatch = null, focusPost = null }: { token: string; focusBatch?: string | null; focusPost?: string | null }) {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [gate, setGate] = useState<GateState | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -54,30 +53,31 @@ export function ReviewClient({ token, focusBatch = null, focusPost = null }: { t
       const r = await fetch(`/api/review/${token}${qs ? `?${qs}` : ""}`, { cache: "no-store" });
       const j = await r.json();
       // v4.59.0 audit: clear a stale error once a reload succeeds.
-      if (j?.success) { setData(j.data); setErr(null); }
+      // v0.34.0: LinkedIn sign-in and access check first.
+      const g = j?.success ? null : gateOf(j);
+      if (g) { setGate(g); setData(null); return; }
+      if (j?.success) { setData(j.data); setErr(null); setGate(null); }
       else setErr(j?.error || "This review link is not valid.");
     } catch { setErr("Could not load."); }
   }, [token, focusBatch, focusPost]);
 
   useEffect(() => {
     void load();
-    try { setName(localStorage.getItem(NAME_KEY) || ""); } catch {}
+    // v0.34.0: the old typed name is not used any more — the LinkedIn name is.
+    try { localStorage.removeItem("review_name"); } catch {}
   }, [load]);
-
-  function rememberName(v: string) {
-    setName(v);
-    try { localStorage.setItem(NAME_KEY, v); } catch {}
-  }
 
   // v4.59.0 audit: only replace the page when there is nothing to show yet;
   // a failed reload after approving becomes a small inline warning.
+  if (gate) return <GateScreen gate={gate} what="content review" />;
   if (err && !data) return <Center><p className="text-gray-700">{err}</p></Center>;
   if (!data) return <Center><Loader2 className="animate-spin text-gray-400" /></Center>;
 
   // v0.28.0: the API already returns only the posts of this link (the email's batch / post,
   // or the waiting ones) — no "other posts" of the company, no published history.
   const shown = data.items;
-  const waitingIds = approvableIds(shown);
+  const canAct = !!data.viewer?.canAct;
+  const waitingIds = canAct ? approvableIds(shown) : [];
   const groups = new Map<string, Item[]>();
   for (const i of shown) {
     const k = data.approvalName || batchOf(i, data.client);
@@ -97,11 +97,10 @@ export function ReviewClient({ token, focusBatch = null, focusPost = null }: { t
             <div className="text-xs text-gray-500">{data.agency} · content review</div>
             <h1 className="text-2xl font-bold text-gray-900">{data.approvalName || "Content to approve"}</h1>
           </div>
-          <label className="text-xs text-gray-600">
-            Your name
-            <input value={name} onChange={(e) => rememberName(e.target.value)} placeholder="So we know who replied" className="block mt-1 text-sm border border-gray-300 rounded-md px-2 py-1 w-48" />
-          </label>
+          {/* v0.35.0: the company's own photos, used first for its posts. */}
+          {data.hasLibrary && <a href={`/review/${token}/library`} className="text-sm text-blue-700 hover:underline whitespace-nowrap">Your picture library</a>}
         </div>
+        <div className="max-w-3xl mx-auto px-4 pb-3"><ViewerBar viewer={data.viewer} /></div>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-6 space-y-10">
@@ -110,7 +109,7 @@ export function ReviewClient({ token, focusBatch = null, focusPost = null }: { t
             Couldn&apos;t refresh just now: {err} — what you see may be slightly out of date.
           </div>
         )}
-        {waitingIds.length > 0 && <ApproveAll ids={waitingIds} token={token} name={name} onDone={load} />}
+        {waitingIds.length > 0 && <ApproveAll ids={waitingIds} token={token} onDone={load} />}
         {ordered.length === 0 && (
           <p className="text-sm text-gray-500 bg-white border border-dashed border-gray-300 rounded-xl p-6 text-center">Nothing to review right now — thank you!</p>
         )}
@@ -125,18 +124,18 @@ export function ReviewClient({ token, focusBatch = null, focusPost = null }: { t
             </div>
             <div className="space-y-4">
               {list.map((i) => (
-                <Post key={i.id} i={i} token={token} name={name} onDone={load} actionable={i.status === "IN_REVIEW"} compact={!data.approvalName && !["IN_REVIEW", "CHANGES_REQUESTED"].includes(i.status)} />
+                <Post key={i.id} i={i} token={token} onDone={load} canAct={canAct} actionable={canAct && i.status === "IN_REVIEW"} compact={!data.approvalName && !["IN_REVIEW", "CHANGES_REQUESTED"].includes(i.status)} />
               ))}
             </div>
           </section>
         ))}
-        <p className="text-[11px] text-gray-400 text-center">This private link is for {data.client} only. Nothing is published before you approve it.</p>
+        <p className="text-[11px] text-gray-400 text-center">This private page is for {data.client} only. Nothing is published before you approve it. Every sign-in and approval is recorded.</p>
       </main>
     </div>
   );
 }
 
-function ApproveAll({ ids, token, name, onDone }: { ids: string[]; token: string; name: string; onDone: () => void }) {
+function ApproveAll({ ids, token, onDone }: { ids: string[]; token: string; onDone: () => void }) {
   const n = ids.length;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -144,7 +143,7 @@ function ApproveAll({ ids, token, name, onDone }: { ids: string[]; token: string
     if (!confirm(`Approve all ${n} post${n === 1 ? "" : "s"} waiting for your review?`)) return;
     setBusy(true); setMsg(null);
     try {
-      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_all", name, ids }) });
+      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_all", ids }) });
       const j = await r.json();
       if (!j?.success) throw new Error(j?.error || "Could not approve.");
       setMsg(j.note || "All approved — thank you.");
@@ -166,7 +165,7 @@ function ApproveAll({ ids, token, name, onDone }: { ids: string[]; token: string
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="min-h-screen flex items-center justify-center bg-[#f5f6f8] px-4 text-center">{children}</div>;
 }
-function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token: string; name: string; onDone: () => void; actionable?: boolean; compact?: boolean }) {
+function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; token: string; onDone: () => void; actionable?: boolean; compact?: boolean; canAct: boolean }) {
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -176,7 +175,7 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
   async function choosePicture(choiceId: string) {
     setBusy(true); setMsg(null);
     try {
-      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: i.id, action: "choose_picture", name, body: choiceId }) });
+      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: i.id, action: "choose_picture", body: choiceId }) });
       const j = await r.json();
       if (!j?.success) throw new Error(j?.error || "Could not choose this picture.");
       setMsg("Picture chosen — you can approve the post now.");
@@ -189,7 +188,7 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
     if (action !== "approve" && !body.trim()) { setMsg(action === "request_changes" ? "Tell us what to change." : "Write a comment first."); return; }
     setBusy(true); setMsg(null);
     try {
-      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: i.id, action, name, body }) });
+      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: i.id, action, body }) });
       const j = await r.json();
       if (!j?.success) throw new Error(j?.error || "Could not send.");
       setBody("");
@@ -217,7 +216,7 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
         {nets.includes("LINKEDIN") && <Preview net="LinkedIn" color="#0A66C2" text={i.text} media={i.media} compact={compact} />}
         {nets.includes("TWITTER") && (!compact || !nets.includes("LINKEDIN")) && <Preview net="X" color="#000" text={i.textX?.trim() || i.text} media={i.media} compact={compact} />}
       </div>
-      {choices.length > 0 && (actionable || i.status === "CHANGES_REQUESTED") && (
+      {choices.length > 0 && canAct && (actionable || i.status === "CHANGES_REQUESTED") && (
         <div className="px-4 pb-3">
           <div className="rounded-lg border-2 border-violet-200 bg-violet-50 p-3">
             <div className="text-sm font-semibold text-gray-900 mb-1">Choose the picture for this post</div>
@@ -248,7 +247,7 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
       <div className="px-4 pb-3">
         <ReviewBadge status={i.status} clientFeedback={hasFeedback(i)} big />
         {i.approvedAt && ["APPROVED", "SCHEDULED", "PUBLISHED", "PARTIAL"].includes(i.status) && (
-          <div className="text-[11px] text-gray-500 text-center mt-1">Approved on {new Date(i.approvedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}{i.approvedBy ? ` by ${i.approvedBy}` : ""}</div>
+          <div className="text-[11px] text-gray-500 text-center mt-1">Approved on {new Date(i.approvedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}{i.approvedBy ? ` by ${i.approvedBy}` : ""}{i.approvedVerified ? " · signed in with LinkedIn" : ""}</div>
         )}
       </div>
       {thread.length > 0 && (
@@ -269,7 +268,7 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
           </div>
         </div>
       )}
-      {(actionable || i.status === "CHANGES_REQUESTED") && (
+      {canAct && (actionable || i.status === "CHANGES_REQUESTED") && (
         <div className="border-t-2 border-gray-200 px-4 py-4 bg-gray-50">
             <>
               <label htmlFor={`c-${i.id}`} className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-1">

@@ -29,14 +29,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (t.reviewerEmail) {
       const href = reviewUrl(await reviewToken(c.orgId, item.clientId));
       const company = await prisma.client.findFirst({ where: { id: item.clientId }, select: { name: true } });
-      const subject = clientSubject(company?.name, t.reviewerName, item.scheduledAt);
       if (revised?.revised) {
         // v0.23.1: this version is now in the client's inbox — a later "Send for review"
         // of the same version does not email them again as PUB-101 (Altavia 2026-11-18).
         if (await claimAnnouncement(c.orgId, item.id, revised.version, "PUB-105")) {
           const ok = await sendMail(
             t.reviewerEmail,
-            subject,
+            clientSubject(company?.name, t.reviewerName, item.scheduledAt, ["New version"]),
             `<p><b>${esc(c.name || "Your copywriter")}</b> wrote:</p>${quote(body)}<p>Here is the new version, ready for your review:</p>${quote(revised.text)}`,
             { href, label: "Review the new version" },
             "NEW_VERSION",
@@ -48,7 +47,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       } else {
         await sendMail(
           t.reviewerEmail,
-          subject,
+          clientSubject(company?.name, t.reviewerName, item.scheduledAt, ["New reply"]),
           `<p><b>${esc(c.name || "Your copywriter")}</b> replied:</p>${quote(body)}<p>On:</p>${quote(item.text)}`,
           { href, label: "Open the review" },
           "TEAM_REPLY",

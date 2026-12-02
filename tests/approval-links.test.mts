@@ -85,6 +85,11 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
         p.status = "IN_REVIEW"; return null;
       },
     };
+    // v0.34.0: the reviewer signed in with LinkedIn and is one of the company's reviewers.
+    if (id === "@/lib/review-access") return {
+      viewerOf: async () => ({ decision: { kind: "client", name: "Reviewer", canAct: true, matched: "email" }, who: { sub: "s", email: "r@c.co", name: "Reviewer", picture: null }, scope: "c" }),
+      logAction: async () => undefined, getLog: async () => [],
+    };
     if (id === "@/lib/picture-choices") return { choicesFor: async () => ({}), getChoices: async () => [] };
     return loader.call(this, id, ...args);
   };

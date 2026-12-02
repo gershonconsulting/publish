@@ -11,7 +11,7 @@ import type { ReviseResult } from "@/lib/publishing-revise";
 import {
   addEvent, alertTeamBurst, burstSend, mediaCount, withCompanyTags, esc, getSettings, getTarget, notifyReadyForPublishing, quote, reviewToken, reviewUrl, sendMail, textProblems, validatorOf,
 } from "@/lib/publishing";
-import { PUBLISH_MAILS, PUBLISH_ORIGIN, clientSubject, postsDigestHtml, publishLink } from "@/lib/publishing-mail";
+import { PUBLISH_MAILS, PUBLISH_ORIGIN, clientSubject, plural, postsDigestHtml, pubSubject, publishLink } from "@/lib/publishing-mail";
 import { markSent } from "@/lib/mail-burst";
 import { mailIdempotencyKey, sortedIds } from "@/lib/mail-dedupe";
 import { claimAnnouncement, releaseAnnouncement } from "@/lib/monthly-once-db";
@@ -136,7 +136,7 @@ export async function submitBatch(
       const list = await previewHtmlFor(orgId, clientId, client?.name, token, items.filter((i) => sent.includes(i.id)));
       emailed = await sendMail(
         target.reviewerEmail,
-        clientSubject(client?.name, v.isTeam ? null : target.reviewerName, firstPlanned ?? new Date()),
+        clientSubject(client?.name, v.isTeam ? null : target.reviewerName, firstPlanned ?? new Date(), [plural(sent.length, "post")]),
         `<p>${hi}</p><p><b>${esc(batch)}</b> is ready for your review — ${sent.length} post${sent.length === 1 ? "" : "s"}:</p>${list}
          <p>Approve them one by one or all at once, comment, or ask for changes. Nothing is published before you approve.</p>`,
         // v0.25.1: the link opens on THIS batch only (Amphasys 2026-11-24 opened on an old October batch).
@@ -199,7 +199,7 @@ export async function clientAction(
     // v0.31.0 (Aina 2026-11-27): no automatic rewrite from a client comment — not reliable.
     // The team edits the post in Publish and sends the new version.
     // v0.19.3: same key as before (post version + comment); comments in a burst = ONE PUB-203 (team inbox only).
-    await alertTeamBurst(orgId, clientId, "CLIENT_COMMENTED", `${label} commented on a post`, `${label} commented on posts ({n} comments)`,
+    await alertTeamBurst(orgId, clientId, "CLIENT_COMMENTED", pubSubject(label, "Client comment on a post", [who]), pubSubject(label, "Client comments on posts", ["{n} comments"]),
       `<p><b>${esc(who)}</b> (${esc(label)}) wrote:</p>${quote(text)}${handEditHtml(item.text)}
        <p><a href="${publishLink("/publishing", { client: clientId, item: item.id })}" style="color:#111">Open this post in Publish</a></p>`,
       { href: publishLink("/publishing", { client: clientId, item: item.id }), label: "Open the post in Publish" },
@@ -213,7 +213,7 @@ export async function clientAction(
     await addEvent(orgId, item.id, item.version, "changes_requested", "client", who, text);
     // v0.31.0: no automatic rewrite — the team revises by hand (see "comment" above).
     // v0.18.2: one key per (post version, request); requests within 10 minutes are grouped.
-    await alertTeamBurst(orgId, clientId, "CLIENT_CHANGES", `${label} asked for changes`, `${label} asked for changes ({n} requests)`,
+    await alertTeamBurst(orgId, clientId, "CLIENT_CHANGES", pubSubject(label, "Changes requested", [who]), pubSubject(label, "Changes requested", ["{n} requests"]),
       `<p><b>${esc(who)}</b> (${esc(label)}) asked for changes:</p>${quote(text)}${handEditHtml(item.text)}
        <p><a href="${publishLink("/publishing", { client: clientId, item: item.id })}" style="color:#111">Open this post in Publish</a></p>`,
       { href: publishLink("/publishing", { client: clientId, item: item.id }), label: "Open the post in Publish" },

@@ -19,6 +19,7 @@
  * Pure functions only, so they are unit-testable (tests/sweep-digest.test.mts).
  */
 import type { AlertStore } from "@/lib/alert-dedupe"; // type-only: erased at runtime
+import { nyShort, plural, pubSubject, warn } from "./publishing-mail";
 
 export type DigestKind = "missed" | "stuck" | "failed" | "signed_out";
 
@@ -50,13 +51,19 @@ function escHtml(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 }
 
-export function digestSubject(entries: DigestEntry[]): string {
+/**
+ * v0.34.1 subject standard: "Publish by Gershon.AI - All clients - Posts not published Dec 1 - ⚠ 13 posts · LinkedIn signed out".
+ * One company only → its name instead of "All clients".
+ */
+export function digestSubject(entries: DigestEntry[], now: number | Date = Date.now()): string {
   const posts = entries.filter((e) => e.kind !== "signed_out").length;
   const outs = entries.filter((e) => e.kind === "signed_out");
   const nets = [...new Set(outs.map((e) => e.network))].join(" + ");
   const held = outs.reduce((n, e) => n + (e.pending || 0), 0);
-  if (posts) return `${posts} post${posts === 1 ? "" : "s"} did not go out today${outs.length ? ` — ${nets} signed out` : ""}`;
-  return `${nets} signed out — ${held} scheduled post${held === 1 ? " is" : "s are"} on hold`;
+  const companies = [...new Set(entries.flatMap((e) => e.company.split(",").map((c) => c.trim())).filter((c) => c && c !== "—"))];
+  const client = companies.length === 1 ? companies[0] : null;
+  if (posts) return pubSubject(client, `Posts not published ${nyShort(now)}`, [warn(plural(posts, "post")), outs.length ? `${nets} signed out` : null]);
+  return pubSubject(client, `Network signed out ${nyShort(now)}`, [warn(`${nets} signed out`), `${plural(held, "scheduled post")} on hold`]);
 }
 
 /** Posts first (by company, then network), then sign-outs. */

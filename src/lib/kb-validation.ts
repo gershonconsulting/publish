@@ -13,7 +13,7 @@ import prisma from "@/lib/db-raw";
 import { getKB, saveKB, type KnowledgeBase } from "@/lib/knowledge-base";
 import { parseBrandText } from "@/lib/brand";
 import { PUBLISHING_CLIENT_WHERE, alertTeamBurst, esc } from "@/lib/publishing";
-import { PUBLISH_ORIGIN, publishLink } from "@/lib/publishing-mail";
+import { PUBLISH_ORIGIN, pubSubject, publishLink } from "@/lib/publishing-mail";
 import {
   applyVerdict, currentVerdict, parseState, sectionsOf, statusOf, summarize, levelOfToken,
   type KBSection, type Level, type SectionStatus, type Summary, type ValState, type Verdict, type VerdictStatus,
@@ -163,15 +163,15 @@ async function notify(orgId: string, clientId: string, level: Level, s: KBSectio
   const who = v.name ? esc(v.name) : level === "client" ? "The client" : "The internal reviewer";
   const lvl = level === "client" ? "client" : "internal";
   const subject = completedNow
-    ? `${client?.name || "Company"} knowledge: ${lvl} validation complete`
-    : `${client?.name || "Company"} knowledge: changes asked on "${s.title}" (${lvl})`;
+    ? pubSubject(client?.name, "Knowledge validation complete", [`${lvl} check`])
+    : pubSubject(client?.name, "Knowledge changes requested", [s.title, `${lvl} check`]);
   const body = completedNow
     ? `<p>${who} validated all ${summary.total} sections of the ${esc(client?.name || "")} Knowledge Base (${lvl} check).</p>` +
       (level === "internal" ? `<p>The client's review link is now open. Publish does not send it: copy it from Knowledge Base → Validation.</p>` : "")
     : `<p>${who} asked for changes on <b>${esc(s.title)}</b> (${lvl} check):</p><blockquote style="border-left:3px solid #ddd;margin:8px 0;padding:4px 10px;color:#333">${esc(v.comment).replace(/\n/g, "<br>")}</blockquote>
        <p>${summary.ok} of ${summary.total} sections validated so far. Edit the section in the Knowledge Base; it then goes back to "to check" for the reviewer.</p>`;
   // v0.18.2: one key per (section, level, verdict text); updates within 10 minutes are grouped.
-  return alertTeamBurst(orgId, clientId, "KB_VALIDATION", subject, `${client?.name || "Company"} knowledge: {n} updates (${lvl})`, body,
+  return alertTeamBurst(orgId, clientId, "KB_VALIDATION", subject, pubSubject(client?.name, "Knowledge validation updates", ["{n} updates", `${lvl} check`]), body,
     { href: publishLink("/knowledge-base", { client: clientId }), label: "Open the Knowledge Base" },
     [level, completedNow ? "complete" : s.id, v.status, v.comment]);
 }

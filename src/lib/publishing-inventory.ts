@@ -23,7 +23,7 @@
 import prisma from "@/lib/db-raw";
 import { objectivesFor } from "@/lib/campaigns/objectives";
 import { alertTeam, orgAlertStore, esc, getTarget, quote, reviewToken, reviewUrl, sendMail, PUBLISHING_CLIENT_WHERE } from "@/lib/publishing";
-import { clientSubject, publishLink } from "@/lib/publishing-mail";
+import { clientSubject, nyShort, plural, pubSubject, publishLink, warn } from "@/lib/publishing-mail";
 import { criticalUnchanged, noChangeLine, saveCritical } from "@/lib/alert-dedupe";
 import { inventoryChanged, inventorySig, saveInventorySig } from "@/lib/sweep-digest";
 
@@ -153,6 +153,7 @@ export async function remindReviewers(orgId: string, now = Date.now()): Promise<
         (await prisma.client.findFirst({ where: { id: clientId }, select: { name: true } }))?.name,
         t.reviewerName,
         allWaiting.map((w) => w.scheduledAt).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? new Date(now),
+        ["Reminder", `${plural(allWaiting.length, "post")} waiting`],
       ),
       `<p>${hi}</p>
        <p>${allWaiting.length} post${allWaiting.length === 1 ? " is" : "s are"} waiting for your review — the oldest for ${oldest} days.
@@ -217,9 +218,10 @@ export async function teamDigest(orgId: string, now = Date.now(), force = false)
   const unchanged = await criticalUnchanged(store, "team", criticalIds);
   const sent = await alertTeam(
     orgId,
+    // v0.34.1 subject standard: "Publish by Gershon.AI - All clients - Content inventory Dec 2 - ⚠ 2 clients under half a week".
     critical && !unchanged
-      ? `Content inventory: ${critical} client${critical === 1 ? " is" : "s are"} under half a week`
-      : `Content inventory: ${attention.length} client${attention.length === 1 ? "" : "s"} need${attention.length === 1 ? "s" : ""} attention`,
+      ? pubSubject(null, `Content inventory ${nyShort(now)}`, [warn(`${plural(critical, "client")} under half a week`)])
+      : pubSubject(null, `Content inventory ${nyShort(now)}`, [`${plural(attention.length, "client")} to watch`]),
     `${unchanged ? `<p style="color:#555"><i>${noChangeLine(critical)}</i></p>` : ""}<p>Every client should always have <b>one week of approved content</b> ready to publish. Today:</p>
      <table style="border-collapse:collapse;font-size:14px">${table}</table>
      <p style="color:#555;font-size:13px">Clients' reviewers are reminded automatically after ${REVIEW_REMIND_AFTER_DAYS} days (email PUB-104).</p>`,

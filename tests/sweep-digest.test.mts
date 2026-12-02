@@ -26,7 +26,7 @@ async function sweep(store: dd.AlertStore, posts: dd.FailedPost[], entries: m.Di
   const fresh = new Set((await a.newFailures(store, posts, now)).map((p) => p.id));
   const rows = [...entries.filter((_, i) => fresh.has(posts[i].id)), ...outs];
   if (!rows.length) return;
-  sent.push(d.digestSubject(rows));
+  sent.push(d.digestSubject(rows, now));
   await a.markAlerted(store, posts.filter((p) => fresh.has(p.id)), now);
 }
 const failed = (n: number): dd.FailedPost[] => COMPANIES.map((c) => ({ id: `d${n}-${c}`, contentId: `${c}-${n}`, platform: "TWITTER", target: null, scheduledAtMs: T0 + n * DAY }));
@@ -35,7 +35,7 @@ test("audit day 10-27: 4 X misses + LinkedIn signed out -> ONE email, one subjec
   const s = mem(); const sent: string[] = [];
   await sweep(s, failed(4), xMissed(4), [liOut(3)], T0 + 4 * DAY, sent);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0], "4 posts did not go out today — LinkedIn signed out");
+  assert.equal(sent[0], "Publish by Gershon.AI - All clients - Posts not published Oct 27 - ⚠ 4 posts · LinkedIn signed out");
 });
 
 test("5 days of the same 4-company failure -> 5 emails (one a day, new posts), never 4 a day", async () => {
@@ -45,13 +45,15 @@ test("5 days of the same 4-company failure -> 5 emails (one a day, new posts), n
     await sweep(s, failed(n), xMissed(n), [], T0 + n * DAY + 900000, sent); // the next 15-min sweep: nothing new
   }
   assert.equal(sent.length, 5);
-  assert.ok(sent.every((x) => x === "4 posts did not go out today"));
+  assert.ok(sent.every((x) => /^Publish by Gershon\.AI - All clients - Posts not published Oct 2[3-7] - ⚠ 4 posts$/.test(x)), sent.join("\n"));
 });
 
 test("subject: one post / only sign-outs", () => {
-  assert.equal(d.digestSubject(xMissed(0).slice(0, 1)), "1 post did not go out today");
-  assert.equal(d.digestSubject([liOut(1)]), "LinkedIn signed out — 1 scheduled post is on hold");
-  assert.equal(d.digestSubject([liOut(2), { ...liOut(3), network: "X" }]), "LinkedIn + X signed out — 5 scheduled posts are on hold");
+  // v0.34.1 subject standard (Olivier "OK all" 2026-12-01): one company → its name, else "All clients"; problems start with ⚠.
+  assert.equal(d.digestSubject(xMissed(0).slice(0, 1), T0), "Publish by Gershon.AI - PuenteLatin - Posts not published Oct 23 - ⚠ 1 post");
+  assert.equal(d.digestSubject([liOut(1)], T0), "Publish by Gershon.AI - All clients - Network signed out Oct 23 - ⚠ LinkedIn signed out · 1 scheduled post on hold");
+  assert.equal(d.digestSubject([liOut(2), { ...liOut(3), network: "X" }], T0), "Publish by Gershon.AI - All clients - Network signed out Oct 23 - ⚠ LinkedIn + X signed out · 5 scheduled posts on hold");
+  assert.ok(!/\[PUB-/.test(d.digestSubject(xMissed(0), T0)));
 });
 
 test("body: company, network, reason and direct link for every row; posts before sign-outs; HTML escaped", () => {
@@ -117,7 +119,7 @@ test("PUB-212 once a day (v0.11.3): audit 11-03 — sweeps at 14:31Z, 14:32Z, 16
     const fresh = new Set((await a.newFailures(s, posts, now)).map((p) => p.id));
     const rows = entries.filter((_, i) => fresh.has(posts[i].id));
     if (!rows.length || !d.digestDue(await d.lastDigestDay(s), now)) return;
-    sent.push(`${d.digestIdempotencyKey(org, "social@gershonconsulting.com", now)} ${d.digestSubject(rows)}`);
+    sent.push(`${d.digestIdempotencyKey(org, "social@gershonconsulting.com", now)} ${d.digestSubject(rows, now)}`);
     await d.saveDigestDay(s, now);
     await a.markAlerted(s, posts.filter((p) => fresh.has(p.id)), now);
   }
@@ -130,10 +132,10 @@ test("PUB-212 once a day (v0.11.3): audit 11-03 — sweeps at 14:31Z, 14:32Z, 16
   await sweepDaily([...day(1), ...day(2), ...day(3)], [...e(1), ...e(2), ...e(3)], at(16, 30)); // new failure: held
   await sweepDaily(day(3), e(3), at(0, 0, 4));      // 19:00 ET same NY day: held (the old UTC-midnight email)
   assert.equal(sent.length, 1);
-  assert.equal(sent[0], "pub212-2026-11-03-org1-social@gershonconsulting.com 2 posts did not go out today");
+  assert.equal(sent[0], "pub212-2026-11-03-org1-social@gershonconsulting.com Publish by Gershon.AI - PuenteLatin - Posts not published Nov 3 - ⚠ 2 posts");
   await sweepDaily(day(3), e(3), at(15, 5, 4));     // next NY day after 10:00: the held one goes out
   assert.equal(sent.length, 2);
-  assert.ok(sent[1].startsWith("pub212-2026-11-04-org1-") && sent[1].endsWith("1 post did not go out today"));
+  assert.ok(sent[1].startsWith("pub212-2026-11-04-org1-") && sent[1].endsWith("Posts not published Nov 4 - ⚠ 1 post"));
 });
 
 test("PUB-212 daily guard helpers: NY day/hour across DST, due rule, key, broken store", async () => {

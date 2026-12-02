@@ -9,7 +9,7 @@ import prisma from "@/lib/db-raw";
 import { PUBLISHING_CLIENT_WHERE, esc, getTarget, sendMail } from "@/lib/publishing";
 import { getLinked } from "@/lib/linked-accounts";
 import { syncConnLog } from "@/lib/conn-log";
-import { publishLink } from "@/lib/publishing-mail";
+import { plural, pubSubject, publishLink, warn } from "@/lib/publishing-mail";
 import { mailIdempotencyKey } from "@/lib/mail-dedupe";
 import { connRow, counts, sortRows, weekRange, weeklyDue, type ConnReportRow } from "@/lib/conn-report-model";
 
@@ -58,8 +58,8 @@ export function connReportHtml(rows: ConnReportRow[], label: string): string {
 
 export function connReportSubject(rows: ConnReportRow[], label: string): string {
   const c = counts(rows);
-  const tail = c.red ? ` · ${c.red} compan${c.red === 1 ? "y" : "ies"} missing a connection` : c.orange ? ` · ${c.orange} to watch` : " · all connected";
-  return `Publish Connections Report — ${label}${tail}`;
+  const el = c.red ? warn(`${plural(c.red, "company", "companies")} missing a connection`) : c.orange ? `${c.orange} to watch` : "all connected";
+  return pubSubject(null, `Connections report ${label}`, [el]);
 }
 
 /** Monday once (or forced): build and send. Returns what happened. */

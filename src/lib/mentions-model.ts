@@ -110,6 +110,7 @@ const SOURCE_RANK: Record<MentionCandidate["source"], number> = { used: 0, clien
 export function rankCandidates(query: string, list: MentionCandidate[], max = 8): MentionCandidate[] {
   const q = norm(query);
   const urlV = vanityFromUrl(query);
+  const urlId = pageIdFromUrl(query);
   const seen = new Set<string>();
   const scored: { c: MentionCandidate; s: number }[] = [];
   for (const c of list) {
@@ -117,7 +118,8 @@ export function rankCandidates(query: string, list: MentionCandidate[], max = 8)
     const n = norm(c.name);
     const v = norm(c.vanity || "");
     let s = -1;
-    if (urlV) s = (c.vanity || "").toLowerCase() === urlV ? 5 : -1;
+    if (urlId) s = c.urn === `urn:li:organization:${urlId}` ? 5 : -1;
+    else if (urlV) s = (c.vanity || "").toLowerCase() === urlV ? 5 : -1;
     else if (!q) s = 1;
     else if (n === q || v === q) s = 5;
     else if (n.startsWith(q)) s = 4;
@@ -136,16 +138,28 @@ export function rankCandidates(query: string, list: MentionCandidate[], max = 8)
 
 /** linkedin.com/company/<vanity> → vanity; numeric ids are not vanities. */
 export function vanityFromUrl(s: string): string | null {
-  const m = String(s || "").match(/linkedin\.com\/company\/([^/?#\s]+)/i);
+  const m = String(s || "").match(/linkedin\.com\/(?:company|showcase)\/([^/?#\s]+)/i);
   if (!m) return null;
   const v = decodeURIComponent(m[1]);
   return /^\d+$/.test(v) ? null : v.toLowerCase();
+}
+
+/** v0.36.1: linkedin.com/company/<digits> → the page id (a numeric page address is the id itself). */
+export function pageIdFromUrl(s: string): string | null {
+  const m = String(s || "").match(/linkedin\.com\/(?:company|showcase)\/(\d{3,})(?:[/?#\s]|$)/i);
+  return m ? m[1] : null;
+}
+
+/** v0.36.1: a page address pasted after @ (by name or by id). */
+export function isPageUrl(s: string): boolean {
+  return /linkedin\.com\/(?:company|showcase)\/[^/?#\s]+/i.test(String(s || ""));
 }
 
 /** Likely LinkedIn vanity names for what was typed ("Altavia North" → altavia-north, altavianorth). */
 export function vanityGuesses(query: string): string[] {
   const fromUrl = vanityFromUrl(query);
   if (fromUrl) return [fromUrl];
+  if (isPageUrl(query)) return []; // numeric page address: looked up by id, not by name
   const n = norm(query);
   if (n.length < 2) return [];
   const words = n.split(" ");

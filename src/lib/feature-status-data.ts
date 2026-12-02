@@ -24,8 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
-  { id: "page-mentions", title: "@ mentions of company pages in the post editor (LinkedIn) — suggestions, saved with the post, real clickable tag when published", version: "0.36.0", state: "validation", since: "2026-12-02",
-    note: "Olivier 2026-12-01 (PR #60, OK 2026-12-02). Warning in the editor when an @name was typed without picking a page (plain text on LinkedIn) or the network can't tag it" },
+  { id: "page-mentions", title: "@ mentions of company pages in the post editor (LinkedIn) — suggestions, saved with the post, real clickable tag when published", version: "0.36.1", state: "validation", since: "2026-12-02",
+    note: "Olivier 2026-12-01 (PR #60, OK 2026-12-02). Warning in the editor when an @name was typed without picking a page (plain text on LinkedIn) or the network can't tag it. 0.36.1: lookup fixed (every LinkedIn connection tried, real error shown, page URL by name or id)" },
   { id: "client-picture-library", title: "Each client's own picture library — their photos used first for their posts, best fit picked per post", version: "0.35.0", state: "validation", since: "2026-12-02",
     note: "Olivier 2026-12-02 (Altavia first). Publish → Picture library (team) + /review/<token>/library (client reviewers, LinkedIn sign-in, logged). 3 picture options + Autopilot use the library before stock/AI. Live 2026-12-02 (PR #64); waiting for the first real uploads to validate" },
   { id: "review-linkedin-signin", title: "Review links need a LinkedIn sign-in, an access check per company, and a log (sign-ins, openings, approvals)", version: "0.34.0", state: "done", since: "2026-12-01",

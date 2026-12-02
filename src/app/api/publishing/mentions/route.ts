@@ -2,7 +2,7 @@ export const runtime = "edge";
 /**
  * /api/publishing/mentions?q=<letters> (v0.33.0) — LinkedIn pages to tag with "@"
  * in the post editor. Team only.
- *   → { suggestions: [{ name, urn, vanity, logo, source }], linkedinSearch: "ok" | "no-connection" | "skipped" }
+ *   → { suggestions: [{ name, urn, vanity, logo, source }], linkedinSearch: "ok" | "no-connection" | "error" | "skipped", linkedinError }
  * /api/publishing/mentions?clientId=… → { company: { name, urn|null } | null } — the company's own @tag,
  *   so the editor knows whether that tag will be a real one.
  */

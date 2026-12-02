@@ -1,5 +1,12 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-02 (v0.36.0 @ mentions of company pages)
+Last updated: 2026-12-02 (v0.36.1 @ mention lookup fix)
+
+## v0.36.1 — @Altavia found nothing (Olivier 2026-12-02: "No LinkedIn page found with that name", URL after @ did not work either)
+- ✅ Cause: the page lookup used ONE LinkedIn connection (could be a personal profile or an expired token) and hid LinkedIn's refusal as "not found"; the URL fallback used the same lookup; numeric page addresses were rejected
+- ✅ Fix (lib/mentions.ts): every connection tried in turn (company-page, still valid first; personal last; max 5) until LinkedIn answers; plain vanityName call (v2 `original~` decoration dropped); numeric address → organizationsLookup by id; nothing answers → page's public HTML (name + organization id), best effort
+- ✅ Editor says what LinkedIn answered (error / no connection / no page at this address) instead of "not found"
+- ✅ tests/mentions.test.mts 8/8 (new: pasted addresses by name / by id), tsc clean
+- ❌ Check live with @Altavia once a signed-in Publish browser is reachable
 
 ## v0.36.0 — @ mentions of company pages in the editor (Olivier 2026-12-01, LinkedIn first; PR #60 approved "All ok" 2026-12-02, merged with main as 0.36.0 because 0.33.0–0.35.0 shipped meanwhile)
 - ✅ Post editor (new post + post panel, also used by Approvals → Edit post): type @ + first letters → LinkedIn pages with logo (when LinkedIn gives it) and page address / page id; ↑↓ Enter/Tab to pick, Esc to close

@@ -24,8 +24,12 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
-  { id: "page-mentions", title: "@ mentions of company pages in the post editor (LinkedIn) — suggestions, saved with the post, real clickable tag when published", version: "0.33.0", state: "validation", since: "2026-12-01",
-    note: "Olivier 2026-12-01. Warning in the editor when an @name was typed without picking a page (plain text on LinkedIn) or the network can't tag it" },
+  { id: "client-picture-library", title: "Each client's own picture library — their photos used first for their posts, best fit picked per post", version: "0.35.0", state: "validation", since: "2026-12-02",
+    note: "Olivier 2026-12-02 (Altavia first). Publish → Picture library (team) + /review/<token>/library (client reviewers, LinkedIn sign-in, logged). 3 picture options + Autopilot use the library before stock/AI. Live 2026-12-02 (PR #64); waiting for the first real uploads to validate" },
+  { id: "review-linkedin-signin", title: "Review links need a LinkedIn sign-in, an access check per company, and a log (sign-ins, openings, approvals)", version: "0.34.0", state: "done", since: "2026-12-01",
+    note: "Olivier 2026-12-01 (\"Approved by Olivier when it is done by the user is confusing\"). Posts + Knowledge links; reviewer email & its company domain let in, others ask → PUB-218; team sees a preview only; Publish → Review access & log" },
+  { id: "review-email-preview", title: "Client review emails show each post as it will look on LinkedIn — picture included, full text", version: "0.33.0", state: "done", since: "2026-12-01",
+    note: "PUB-101/102/103: author line, full text (no 1200-char cut), picture or the 3 picture options, X version" },
   { id: "no-auto-schedule", title: "Approved client posts are no longer scheduled automatically — the team picks the date", version: "0.32.0", state: "validation", since: "2026-11-30",
     note: "Olivier 2026-11-30 (Altavia: approved post went out the next day). Posts the system had already scheduled go back to Approved; INTERNAL Autopilot companies unchanged" },
   { id: "approvals-editable", title: "Approvals editable (name, posts, edit a post in place); posts in a link go straight to \"Waiting for approval\"; no automatic rewrite from client comments", version: "0.31.0", state: "validation", since: "2026-11-30",

@@ -9,11 +9,16 @@
  *
  * The options shown for a post are kept in org_settings `pic_options:<postId>`
  * (no schema change), so reopening the post shows the same 3.
+ *
+ * v0.35.0: the CLIENT'S OWN pictures (Publish → Picture library) come first, best fit
+ * for the post first; stock photos only fill what the library could not, AI last.
  */
 import prisma from "@/lib/db-raw";
 import { addEvent, MEDIA_SELECT, markChanged } from "@/lib/publishing";
 import { aiNeeded, choiceNote, fallbackQueries, fromOpenverse, fromPexels, fromPixabay, fromUnsplash, keywordsFor, pickThree, type PictureOption } from "@/lib/picture-options";
 import { unsplashTrackUrl } from "@/lib/picture-choices-model";
+import { libraryOptionId, libraryScope, parseLibraryOptionId, rankLibrary, type LibraryPicture } from "@/lib/picture-library-model";
+import { attachLibraryPicture, getLibrary, getPictureBytes } from "@/lib/picture-library";
 
 const UA = "GershonPublish/1.0 (+https://publish.gershon.ai)";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -142,6 +147,27 @@ async function aiOptions(orgId: string, clientId: string | null, idea: string, n
   return out;
 }
 
+function libraryOption(scope: string, p: LibraryPicture): PictureOption {
+  return {
+    id: libraryOptionId(scope, p.id), source: "library", thumb: `/api/publishing/library/${scope}/${p.id}?size=thumb`, url: "",
+    width: p.width, height: p.height, title: (p.name || p.description || "").slice(0, 140),
+    credit: p.byClient && p.by ? `Added by ${p.by}` : "", license: "", page: "",
+  };
+}
+
+/**
+ * The client's pictures for a post, best fit first. `matchOnly` (the team typed search
+ * words): only pictures whose tags / description / name match them.
+ */
+async function libraryOptions(orgId: string, scope: string, text: string, exclude: string[], matchOnly: boolean): Promise<PictureOption[]> {
+  const list = await getLibrary(orgId, scope).catch(() => [] as LibraryPicture[]);
+  if (!list.length) return [];
+  const skip = exclude.map(parseLibraryOptionId).filter((x): x is { scope: string; id: string } => !!x && x.scope === scope).map((x) => x.id);
+  return rankLibrary(list, text, skip)
+    .filter((r) => !matchOnly || r.score > 0)
+    .map(({ p }) => libraryOption(scope, p));
+}
+
 /**
  * The 3 options for a post. `refresh` = 3 other ones (the ones already shown are
  * skipped); `query` = the team typed their own search words.
@@ -150,10 +176,14 @@ export async function findOptions(orgId: string, itemId: string, o: { refresh?: 
   const base = await ideaOf(orgId, itemId);
   if (!base) return null;
   const prev = await readCache(orgId, itemId);
-  if (prev && !o.refresh && !o.query) return prev;
+  // v0.35.0: options kept from before the client had pictures are prepared again with them.
+  const stale = prev && !prev.options.some((x) => x.source === "library") && (await getLibrary(orgId, libraryScope(base.clientId)).catch(() => [])).length > 0;
+  if (prev && !o.refresh && !o.query && !stale) return prev;
   const query = (o.query || "").trim().slice(0, 80) || (prev && o.refresh ? prev.query : "") || keywordsFor(base.idea) || "business team";
   const shown = o.refresh && prev && (!o.query || o.query === prev.query) ? prev.shown : [];
-  let options = pickThree(await searchRealPhotos(query), shown);
+  // v0.35.0: the client's own pictures first.
+  let options = (await libraryOptions(orgId, libraryScope(base.clientId), o.query ? query : base.idea, shown, !!o.query)).slice(0, 3);
+  if (options.length < 3) options = [...options, ...pickThree(await searchRealPhotos(query), shown, 3 - options.length)];
   if (options.length < 3) options = [...options, ...(await aiOptions(orgId, base.clientId, base.idea, aiNeeded(options.length)))];
   const c: Cache = { query, shown: [...shown, ...options.map((x) => x.id)].slice(-60), options, at: new Date().toISOString() };
   await writeCache(orgId, itemId, c);
@@ -167,8 +197,13 @@ function b64(bytes: Uint8Array): string {
 }
 
 /** Download a real photo: JPEG/PNG, ≤ 5 MB. */
-async function download(o: PictureOption, opts: { track?: boolean } = {}): Promise<{ dataB64: string; mime: string } | null> {
+async function download(orgId: string, o: PictureOption, opts: { track?: boolean } = {}): Promise<{ dataB64: string; mime: string } | null> {
   if (o.source === "ai") return o.dataB64 ? { dataB64: o.dataB64, mime: o.mime || "image/jpeg" } : null;
+  if (o.source === "library") {
+    const ref = parseLibraryOptionId(o.id);
+    const b = ref ? await getPictureBytes(orgId, ref.scope, ref.id).catch(() => null) : null;
+    return b ? { dataB64: b.dataB64, mime: b.mime } : null;
+  }
   for (const url of [o.url, o.thumb]) {
     if (!url || !/^https:\/\//.test(url)) continue;
     try {
@@ -211,7 +246,7 @@ export async function optionsBytes(orgId: string, itemId: string): Promise<{ o: 
   const c = await readCache(orgId, itemId);
   const out: { o: PictureOption; dataB64: string; mime: string }[] = [];
   for (const o of c?.options || []) {
-    const pic = await download(o);
+    const pic = await download(orgId, o);
     if (pic) out.push({ o, ...pic });
   }
   return out;
@@ -225,7 +260,12 @@ export async function chooseOption(orgId: string, itemId: string, optionId: stri
   const c = await readCache(orgId, itemId);
   const o = c?.options.find((x) => x.id === optionId);
   if (!o) return { ok: false, error: "These options expired — show the options again." };
-  const pic = await download(o, { track: true });
+  if (o.source === "library") {
+    const ref = parseLibraryOptionId(o.id);
+    const err = ref ? await attachLibraryPicture(orgId, itemId, ref.scope, ref.id, by) : "This picture is not in the library any more.";
+    return err ? { ok: false, error: err } : { ok: true };
+  }
+  const pic = await download(orgId, o, { track: true });
   if (!pic) return { ok: false, error: "That picture could not be downloaded — pick another one." };
   await store(orgId, itemId, o, pic);
   await addEvent(orgId, itemId, item.version, "comment", "team", by, choiceNote(o, by));
@@ -238,11 +278,17 @@ export async function chooseOption(orgId: string, itemId: string, optionId: stri
  * the best real photo, AI only if none is found. Returns false when nothing worked.
  */
 export async function attachBestPicture(orgId: string, itemId: string, idea: string): Promise<boolean> {
-  const it = await prisma.contentItem.findFirst({ where: { id: itemId, organizationId: orgId }, select: { clientId: true } });
+  const it = await prisma.contentItem.findFirst({ where: { id: itemId, organizationId: orgId }, select: { clientId: true, media: { select: { name: true } } } });
   if (!it) return false;
+  // v0.35.0: the client's own picture first — best fit, never the one the post already has.
+  const scope = libraryScope(it.clientId);
+  const current = it.media.map((m) => /^library-([a-f0-9]+)\./.exec(m.name || "")?.[1]).filter((x): x is string => !!x);
+  for (const { p } of rankLibrary(await getLibrary(orgId, scope).catch(() => [] as LibraryPicture[]), idea, current).slice(0, 3)) {
+    if (!(await attachLibraryPicture(orgId, itemId, scope, p.id, "Autopilot", { changed: false }))) return true;
+  }
   const query = keywordsFor(idea) || "business team";
   for (const o of pickThree(await searchRealPhotos(query))) {
-    const pic = await download(o, { track: true });
+    const pic = await download(orgId, o, { track: true });
     if (pic) {
       await store(orgId, itemId, o, pic);
       await addEvent(orgId, itemId, 1, "comment", "team", "Autopilot", choiceNote(o, "Autopilot"));

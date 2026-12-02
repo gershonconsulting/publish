@@ -89,7 +89,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
     comments: clientVisibleEvents(i.comments),
     pictureChoices: (choices[i.id] || []).map((c) => ({ id: c.id, width: c.width, height: c.height, url: `/api/review/${token}/picture/${i.id}/${c.id}` })),
   }));
-  return NextResponse.json({ success: true, data: { ...brand, approvalName: r.approval?.name || null, items: visible, viewer: viewerBlock(v) } });
+  return NextResponse.json({ success: true, data: { ...brand, approvalName: r.approval?.name || null, items: visible, viewer: viewerBlock(v), hasLibrary: link.clientIds.length === 1 } });
 }
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ token: string }> }) {

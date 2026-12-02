@@ -15,6 +15,7 @@
  */
 import prisma from "@/lib/db-raw";
 import { SITE, PUBLISHING_CLIENT_WHERE, alertTeam, esc, getTarget } from "@/lib/publishing";
+import { pubSubject, warn } from "@/lib/publishing-mail";
 import { getLinked } from "@/lib/linked-accounts";
 import { liEffectiveExpiry, liShouldRemind } from "@/lib/li-expiry";
 
@@ -79,7 +80,9 @@ export async function remindLiExpiring(orgId: string, now = Date.now()): Promise
     const when = new Date(expiry).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
     const ok = await alertTeam(
       orgId,
-      r.state === "expired" ? `${cl.name}: ${person}'s LinkedIn connection has expired` : `${cl.name}: ${person}'s LinkedIn connection expires ${when}`,
+      r.state === "expired"
+        ? pubSubject(cl.name, "LinkedIn connection expired", [warn(person)])
+        : pubSubject(cl.name, "LinkedIn connection expiring", [person, `expires ${when}`]),
       `<p><b>${esc(cl.name)}</b> posts on <b>${esc(person)}</b>'s personal LinkedIn profile through the API.
        ${r.state === "expired" ? `That permission <b>expired on ${esc(when)}</b> — LinkedIn posts for this company will fail until it is renewed.` : `LinkedIn will stop that permission on <b>${esc(when)}</b>.`}</p>
        <p>Send ${esc(person)}${t.reviewerEmail ? ` (${esc(t.reviewerEmail)})` : ""} this link — they sign in on LinkedIn and click Allow again (about 1 minute):<br>

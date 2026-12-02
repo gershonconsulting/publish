@@ -8,8 +8,9 @@ Last updated: 2026-12-02 (v0.35.0 client picture library)
 - ✅ No words given → Workers AI (llava / uform vision) describes the picture from its thumbnail, words taken from that; marked "described automatically"
 - ✅ Stored in org_settings pic_lib:<clientId|ws> (index) + pic_lib_img:<scope>:<id> (bytes) — no schema change; 300 pictures / company, 5 MB / picture
 - ✅ lib/picture-library-model.ts (pure, 13 tests), lib/picture-library.ts; tests 224/224, tsc clean, next build OK
-- ❌ Waiting for Olivier's OK to merge/deploy (changes what clients see: new client page + their photos in posts)
-- ❌ After deploy: load Altavia's photos (from Alexandre / their content folder) and send Alexandre his library link — only on Olivier's yes
+- ✅ Live 2026-12-02 (Olivier "Go" + "2"): merged PR #64 (publish@67d1a8f), deployed social deploy/publish@559d862 (build 72; ping still said 0.34.1 because PRODUCT_VERSION was not bumped — fixed in the next deploy). Checked live: /review/<token>/library and /picture-library answer, anonymous calls to both library APIs refused, /picture-library sends to sign-in
+- ❌ Not yet tried with a real upload on live (AI descriptions by Workers AI untested in production)
+- ❌ Note to Alexandre with his library link: drafted for Olivier 2026-12-02, sent only on his Send. Altavia's photos not loaded yet
 
 ## v0.34.0 — review links: LinkedIn sign-in, access check, log (Olivier 2026-12-01: "Approved by Olivier when it is done by the user is confusing … logged in using his LinkedIn connect … validate he has right to access … KEEP a log")
 - ✅ /review/ and /kb-review/ pages ask "Sign in with LinkedIn" first (same LinkedIn app + single callback, state mode "reviewer"; signed cookie pub_reviewer, 14 days; no Publish account). The typed "Your name" box is gone — names on approvals/verdicts are the LinkedIn name

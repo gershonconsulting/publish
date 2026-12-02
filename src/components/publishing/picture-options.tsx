@@ -61,7 +61,7 @@ export function PictureOptions({ itemId, hasPicture, disabled, onChosen, onSentT
   return (
     <div className="mt-2 border border-gray-200 rounded-lg p-2 bg-gray-50">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="text-[11px] font-medium text-gray-700">Pick one of these 3 — the client&apos;s own pictures first, then real photos, AI only when nothing matched</div>
+        <div className="text-[11px] font-medium text-gray-700">Pick one of these 3 — 1 AI-generated, 1 real photo, 1 from the client&apos;s own library (another kind fills in when one is empty). Leave the post without a picture and the client chooses on the review link</div>
         {hasPicture && <button type="button" onClick={() => setOpen(false)} className="text-[11px] text-gray-500 hover:underline">Close</button>}
       </div>
       <form

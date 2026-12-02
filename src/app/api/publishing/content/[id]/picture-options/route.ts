@@ -10,7 +10,7 @@ export const runtime = "edge";
 import { NextRequest, NextResponse } from "next/server";
 import { publishingCaller } from "@/lib/publishing-auth";
 import { chooseOption, findOptions } from "@/lib/picture-options-db";
-import { SOURCE_LABEL } from "@/lib/picture-options";
+import { optionLabel } from "@/lib/picture-options";
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const c = await publishingCaller(true);
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       data: {
         query: r.query,
         options: r.options.map((o) => ({
-          id: o.id, source: o.source, label: SOURCE_LABEL[o.source], thumb: o.thumb, title: o.title, credit: o.credit, license: o.license, page: o.page, ai: o.source === "ai",
+          id: o.id, source: o.source, label: optionLabel(o).replace("your company's library", "client's library").replace("your own library", "the client's own library"), thumb: o.thumb, title: o.title, credit: o.credit, license: o.license, page: o.page, ai: o.source === "ai",
         })),
       },
     });

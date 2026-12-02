@@ -1,5 +1,12 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-02 (v0.36.0 @ mentions of company pages)
+Last updated: 2026-12-02 (v0.37.0 picture mix + client upload)
+
+## v0.37.0 — 3 pictures per post: AI + real + client's own; client upload; validator in the post log (Olivier 2026-12-02)
+- ✅ Options = 1 AI-generated, 1 real photo (client library pictures added by the team first, else stock), 1 of the client's OWN pictures (added by the client); an empty kind is filled by the others (own → real → AI) — pickMix() in lib/picture-options.ts (3 tests). Older option caches are prepared again (mix: 1)
+- ✅ Send for review / approval links: a post with no picture and no choices gets its 3 options as the client's choices automatically (submitForReview → offerOptionsToClient); labels shown under each picture on the review page
+- ✅ Review page: "Upload your own picture" on every waiting post → POST /api/review/<token>/picture/<post>: kept in the client's library (byClient), becomes the post's picture, choices cleared; post log + Review log (picture_uploaded)
+- ✅ Post log: approvals, "Approve all" and picture choices say "Signed in with LinkedIn (<email>)" next to the LinkedIn name (name already from v0.34.0)
+- ❌ Live check with a real review link after deploy
 
 ## v0.36.0 — @ mentions of company pages in the editor (Olivier 2026-12-01, LinkedIn first; PR #60 approved "All ok" 2026-12-02, merged with main as 0.36.0 because 0.33.0–0.35.0 shipped meanwhile)
 - ✅ Post editor (new post + post panel, also used by Approvals → Edit post): type @ + first letters → LinkedIn pages with logo (when LinkedIn gives it) and page address / page id; ↑↓ Enter/Tab to pick, Esc to close

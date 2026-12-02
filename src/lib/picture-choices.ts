@@ -4,8 +4,9 @@
  */
 import prisma from "@/lib/db-raw";
 import { addEvent, MEDIA_SELECT } from "@/lib/publishing";
-import { trackUse } from "@/lib/picture-options-db";
-import { addChoice, removeChoice, withoutData, type Choice, type ChoiceInfo } from "@/lib/picture-choices-model";
+import { findOptions, optionsBytes, trackUse } from "@/lib/picture-options-db";
+import { optionLabel } from "@/lib/picture-options";
+import { addChoice, MAX_CHOICES, removeChoice, withoutData, type Choice, type ChoiceInfo } from "@/lib/picture-choices-model";
 
 const key = (itemId: string) => `pic_choices:${itemId}`;
 
@@ -69,8 +70,25 @@ export async function choicesFor(orgId: string, itemIds: string[]): Promise<Reco
   return out;
 }
 
+/**
+ * v0.37.0 — the post's 3 picture options (1 AI, 1 real photo, 1 of the client's own) become
+ * the pictures the client chooses from on the review link. Returns how many were loaded.
+ */
+export async function offerOptionsToClient(orgId: string, itemId: string, o: { prepare?: boolean } = {}): Promise<number> {
+  if (o.prepare) await findOptions(orgId, itemId);
+  const found = await optionsBytes(orgId, itemId);
+  if (!found.length) return 0;
+  await clearPictureChoices(orgId, itemId);
+  let n = 0;
+  for (const f of found.slice(0, MAX_CHOICES)) {
+    const err = await addPictureChoice(orgId, itemId, { dataB64: f.dataB64, mime: f.mime, width: f.o.width, height: f.o.height, label: optionLabel(f.o), track: f.o.source === "unsplash" ? f.o.track : undefined });
+    if (!err) n++;
+  }
+  return n;
+}
+
 /** The client picked one: it becomes the post's picture, the others go. */
-export async function clientChoosePicture(orgId: string, itemId: string, choiceId: string, who: string): Promise<string | null> {
+export async function clientChoosePicture(orgId: string, itemId: string, choiceId: string, who: string, identity?: string | null): Promise<string | null> {
   const item = await prisma.contentItem.findFirst({ where: { id: itemId, organizationId: orgId } });
   if (!item) return "Post not found.";
   const list = await getChoices(orgId, itemId);
@@ -89,7 +107,7 @@ export async function clientChoosePicture(orgId: string, itemId: string, choiceI
   });
   await clearPictureChoices(orgId, itemId);
   if (c.track) await trackUse({ source: "unsplash", track: c.track });
-  await addEvent(orgId, itemId, item.version, "comment", "client", who, `Chose picture ${i + 1} of ${list.length}.`);
+  await addEvent(orgId, itemId, item.version, "comment", "client", who, `Chose picture ${i + 1} of ${list.length}${c.label ? ` (${c.label})` : ""}.${identity ? ` ${identity}` : ""}`);
   return null;
 }
 

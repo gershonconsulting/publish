@@ -520,9 +520,9 @@ async function teamCheck(orgId: string, s: AutopilotSettings, w: PlanWindow): Pr
     const ok = await alertTeam(
       orgId,
       `Autopilot: ${c.name} — ${w.label} to check before the client`,
-      `<p>Autopilot wrote the <b>${esc(w.label)}</b> content of <b>${esc(c.name)}</b> — ${mine.length} posts, Monday to Friday (text, X version, company tag). Each post has 3 picture options ready — real photos first:</p>
+      `<p>Autopilot wrote the <b>${esc(w.label)}</b> content of <b>${esc(c.name)}</b> — ${mine.length} posts, Monday to Friday (text, X version, company tag). Each post has 3 picture options ready — 1 AI-generated, 1 real photo, 1 from the client's own library:</p>
        <ul>${list}</ul>
-       <p><b>Nothing has been sent to ${c.clientType === "CAMPAIGN" ? "the client" : "anyone"}.</b> Check and edit the posts, <b>choose 1 of the 3 pictures on each</b>, then press <b>Send for review</b> in Content &amp; review when they are good.</p>`,
+       <p><b>Nothing has been sent to ${c.clientType === "CAMPAIGN" ? "the client" : "anyone"}.</b> Check and edit the posts, then press <b>Send for review</b> in Content &amp; review when they are good. Posts without a picture go to the client with their 3 options and the client chooses on the review link (or uploads their own) — pick a picture yourself only where you want to decide.</p>`,
       "AUTOPILOT_TEAM_CHECK",
       { href: publishLink(`/publishing?client=${c.id}`), label: `Check ${c.name} in Publish` },
     );

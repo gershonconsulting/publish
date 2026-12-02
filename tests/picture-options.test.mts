@@ -72,3 +72,28 @@ test("Unsplash and Pixabay answers are read, and rank first", () => {
   const ov = fromOpenverse({ results: [{ id: "s", url: "https://cdn.stocksnap.io/s.jpg", source: "stocksnap", width: 1600, height: 1000, category: "photograph", creator: "C" }] });
   assert.deepEqual(pickThree([...ov, ...pb, ...us]).map((x) => x.source), ["unsplash", "pixabay", "stocksnap"]);
 });
+
+// v0.37.0 — one AI, one real photo, one of the client's own pictures.
+const opt = (id: string, source: string, extra: Record<string, unknown> = {}) =>
+  ({ id, source, thumb: "", url: `https://x/${id}.jpg`, width: 1600, height: 1000, title: "", credit: "", license: "", page: "", ...extra }) as any;
+
+test("pickMix: one of each kind, AI → real → own", () => {
+  const { pickMix, optionLabel } = ((m as any).default ?? m) as typeof m;
+  const out = pickMix({ ai: [opt("a1", "ai", { url: "" })], real: [opt("t1", "library", { own: false, url: "" }), opt("u1", "unsplash")], own: [opt("o1", "library", { own: true, url: "" })] });
+  assert.deepEqual(out.map((x) => x.id), ["a1", "t1", "o1"]);
+  assert.deepEqual(out.map(optionLabel), ["AI-generated", "Real photo · your company's library", "From your own library"]);
+});
+
+test("pickMix: a missing kind is filled — own first, then real, then AI", () => {
+  const { pickMix } = ((m as any).default ?? m) as typeof m;
+  assert.deepEqual(pickMix({ ai: [opt("a1", "ai", { url: "" })], real: [opt("u1", "unsplash"), opt("u2", "pexels")], own: [] }).map((x) => x.id), ["a1", "u1", "u2"]);
+  assert.deepEqual(pickMix({ ai: [opt("a1", "ai", { url: "" })], real: [], own: [opt("o1", "library", { own: true, url: "" }), opt("o2", "library", { own: true, url: "" })] }).map((x) => x.id), ["a1", "o1", "o2"]);
+  assert.deepEqual(pickMix({ ai: [], real: [opt("u1", "unsplash")], own: [opt("o1", "library", { own: true, url: "" })] }).map((x) => x.id), ["u1", "o1"]);
+  assert.deepEqual(pickMix({ ai: [opt("a1", "ai", { url: "" }), opt("a2", "ai", { url: "" })], real: [], own: [] }).map((x) => x.id), ["a1", "a2"]);
+});
+
+test("pickMix: the same photo is never offered twice", () => {
+  const { pickMix } = ((m as any).default ?? m) as typeof m;
+  const out = pickMix({ ai: [], real: [opt("u1", "unsplash"), opt("u1b", "pexels", { url: "https://x/u1.jpg" }), opt("u2", "pixabay")], own: [] });
+  assert.deepEqual(out.map((x) => x.id), ["u1", "u2"]);
+});

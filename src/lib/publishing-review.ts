@@ -16,7 +16,7 @@ import { markSent } from "@/lib/mail-burst";
 import { mailIdempotencyKey, sortedIds } from "@/lib/mail-dedupe";
 import { claimAnnouncement, releaseAnnouncement } from "@/lib/monthly-once-db";
 import { focusedReviewUrl } from "@/lib/review-focus";
-import { choiceCount, choicesFor, clientChoosePicture, previewPostsFor } from "@/lib/picture-choices";
+import { choiceCount, choicesFor, clientChoosePicture, offerOptionsToClient, previewPostsFor } from "@/lib/picture-choices";
 import { postsPreviewHtml, previewAuthor } from "@/lib/post-preview-mail";
 import { approveAllNote, approveBlock, pictureCount } from "@/lib/picture-choices-model";
 
@@ -53,8 +53,14 @@ export async function submitForReview(
   if (!item) return "Content not found.";
   if (!item.clientId) return "Pick the client first — the review goes to their reviewer.";
   if (!["DRAFT", "CHANGES_REQUESTED", "IN_REVIEW"].includes(item.status)) return "This content is already approved.";
+  // v0.37.0 (Olivier 2026-12-02: "We now suggest 3 pictures per post and the user selects one"):
+  // a post going to the client with no picture yet gets its 3 options (1 AI, 1 real photo,
+  // 1 of the client's own pictures) as the pictures the client chooses from on the review link.
+  const media = await mediaCount(item.id);
+  let choices = await choiceCount(orgId, item.id);
+  if (media === 0 && choices === 0) choices = await offerOptionsToClient(orgId, item.id, { prepare: true }).catch(() => 0);
   // v0.27.0: pictures loaded for the client to choose from count as the picture.
-  const problems = textProblems(item, await getSettings(orgId), pictureCount(await mediaCount(item.id), await choiceCount(orgId, item.id)));
+  const problems = textProblems(item, await getSettings(orgId), pictureCount(media, choices));
   if (problems.length) return problems.join(" ");
 
   // v0.22.0: the company tag (@) is in the text the reviewer approves.
@@ -164,7 +170,10 @@ export async function clientAction(
   body: string | null,
   out?: { revised?: ReviseResult; note?: string | null },
   onlyIds?: string[] | null,
+  /** v0.37.0: who signed in, e.g. "Signed in with LinkedIn (arouleau@altavia.co)." — added to the post's log. */
+  identity?: string | null,
 ): Promise<string | null> {
+  const signed = (identity || "").trim();
   if (action === "approve_all") {
     const who0 = (name || "").trim().slice(0, 80) || "Client";
     // v0.25.1: with ids (focused review link) only those posts — never the company's other waiting batches.
@@ -180,7 +189,7 @@ export async function clientAction(
     if (!ok.length) return approveAllNote(0, toChoose.length);
     for (const w of ok) {
       await prisma.contentItem.update({ where: { id: w.id }, data: { status: "APPROVED", approvedAt: now, approvedBy: who0, approvedRole: "client" } });
-      await addEvent(orgId, w.id, w.version, "approved", "client", who0, "Approved with “Approve all”");
+      await addEvent(orgId, w.id, w.version, "approved", "client", who0, `Approved with “Approve all”.${signed ? ` ${signed}` : ""}`);
     }
     await notifyReadyForPublishing(orgId, ok.map((w) => w.id), who0, "“Approve all”");
     if (out) out.note = approveAllNote(ok.length, toChoose.length);
@@ -222,7 +231,7 @@ export async function clientAction(
   }
   if (action === "choose_picture") {
     if (!["IN_REVIEW", "CHANGES_REQUESTED"].includes(item.status)) return "This post isn't waiting for your review.";
-    return clientChoosePicture(orgId, item.id, text, who);
+    return clientChoosePicture(orgId, item.id, text, who, signed || null);
   }
   if (action === "approve") {
     if (item.status !== "IN_REVIEW") return "This post isn't waiting for your review.";
@@ -232,7 +241,7 @@ export async function clientAction(
       where: { id: item.id },
       data: { status: "APPROVED", approvedAt: new Date(), approvedBy: who, approvedRole: "client" },
     });
-    await addEvent(orgId, item.id, item.version, "approved", "client", who, text || null);
+    await addEvent(orgId, item.id, item.version, "approved", "client", who, [text, signed].filter(Boolean).join("\n") || null);
     await notifyReadyForPublishing(orgId, [item.id], who, text ? `approved with the note “${text.slice(0, 200)}”` : "approved");
     return null;
   }

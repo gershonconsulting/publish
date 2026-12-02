@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "picture-mix-client-upload", title: "3 pictures per post for the client: 1 AI, 1 real photo, 1 from their own library — client picks on the review link or uploads their own", version: "0.37.0", state: "validation", since: "2026-12-02",
+    note: "Olivier 2026-12-02. Posts sent for review with no picture get the 3 options automatically; client upload goes to their library; post log shows who validated + LinkedIn email" },
   { id: "page-mentions", title: "@ mentions of company pages in the post editor (LinkedIn) — suggestions, saved with the post, real clickable tag when published", version: "0.36.0", state: "validation", since: "2026-12-02",
     note: "Olivier 2026-12-01 (PR #60, OK 2026-12-02). Warning in the editor when an @name was typed without picking a page (plain text on LinkedIn) or the network can't tag it" },
   { id: "client-picture-library", title: "Each client's own picture library — their photos used first for their posts, best fit picked per post", version: "0.35.0", state: "validation", since: "2026-12-02",

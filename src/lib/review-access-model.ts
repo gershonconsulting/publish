@@ -90,7 +90,7 @@ export function decide(
 
 export type LogEvent =
   | "signed_in" | "opened" | "access_requested" | "denied" | "preview"
-  | "approved" | "approved_all" | "changes_requested" | "commented" | "picture_chosen"
+  | "approved" | "approved_all" | "changes_requested" | "commented" | "picture_chosen" | "picture_uploaded"
   | "library_added" | "library_edited" | "library_removed"
   | "kb_correct" | "kb_changes" | "kb_edited"
   | "access_granted" | "access_refused" | "access_removed" | "signed_out";

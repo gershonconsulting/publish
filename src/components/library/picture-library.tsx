@@ -25,7 +25,7 @@ export type LibraryApi = {
 };
 
 /** A ≤ 480 px JPEG of the picture: grids, option cards and Workers AI's description. */
-async function thumbOf(src: string): Promise<string> {
+export async function thumbOf(src: string): Promise<string> {
   const img = new Image();
   img.src = src;
   await img.decode();

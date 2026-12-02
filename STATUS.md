@@ -1,5 +1,15 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-01 (v0.34.0 review links: LinkedIn sign-in, access check, log)
+Last updated: 2026-12-02 (v0.35.0 client picture library)
+
+## v0.35.0 — each client's own picture library (Olivier 2026-12-02: "for them to store their own library of pictures so we can use their pictures rather than ours. And then we pick and choose from the content which one is the most appropriate" — Altavia first, then all clients)
+- ✅ Publish → Picture library (client menu; "Picture libraries" in the workspace menu with counts): add many pictures at once (resized in the browser ≤ 2048 px JPEG + 480 px thumbnail), name / what it shows / words, remove, "used in N posts"
+- ✅ Client side: /review/<token>/library ("Your picture library" link on the review page) — same LinkedIn door as the review link; reviewers add / edit / remove; team sees a preview; every change in the Review log (library_added / edited / removed)
+- ✅ Picking: the 3 picture options and Autopilot (attachBestPicture, "client asks for another picture") use the client's pictures FIRST, best fit for the post (post words vs tags ×3, description ×2, name ×1; plurals/accents tolerated), least-used first on ties, never the picture the post already has; stock photos only fill empty slots, AI last
+- ✅ No words given → Workers AI (llava / uform vision) describes the picture from its thumbnail, words taken from that; marked "described automatically"
+- ✅ Stored in org_settings pic_lib:<clientId|ws> (index) + pic_lib_img:<scope>:<id> (bytes) — no schema change; 300 pictures / company, 5 MB / picture
+- ✅ lib/picture-library-model.ts (pure, 13 tests), lib/picture-library.ts; tests 224/224, tsc clean, next build OK
+- ❌ Waiting for Olivier's OK to merge/deploy (changes what clients see: new client page + their photos in posts)
+- ❌ After deploy: load Altavia's photos (from Alexandre / their content folder) and send Alexandre his library link — only on Olivier's yes
 
 ## v0.34.0 — review links: LinkedIn sign-in, access check, log (Olivier 2026-12-01: "Approved by Olivier when it is done by the user is confusing … logged in using his LinkedIn connect … validate he has right to access … KEEP a log")
 - ✅ /review/ and /kb-review/ pages ask "Sign in with LinkedIn" first (same LinkedIn app + single callback, state mode "reviewer"; signed cookie pub_reviewer, 14 days; no Publish account). The typed "Your name" box is gone — names on approvals/verdicts are the LinkedIn name

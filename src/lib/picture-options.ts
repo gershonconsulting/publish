@@ -10,7 +10,7 @@
  *   - pickThree(): the 3 options shown — real photos first, AI only to fill a gap.
  */
 
-export type PictureSource = "unsplash" | "pixabay" | "pexels" | "stocksnap" | "rawpixel" | "flickr" | "wikimedia" | "openverse" | "ai";
+export type PictureSource = "library" | "unsplash" | "pixabay" | "pexels" | "stocksnap" | "rawpixel" | "flickr" | "wikimedia" | "openverse" | "ai";
 export type PictureOption = {
   id: string;
   source: PictureSource;
@@ -33,9 +33,11 @@ export type PictureOption = {
 };
 
 /** Best looking free stock first; AI always last. */
-export const SOURCE_RANK: Record<PictureSource, number> = { unsplash: 0, pexels: 0, pixabay: 1, stocksnap: 2, rawpixel: 3, wikimedia: 4, flickr: 5, openverse: 6, ai: 9 };
+/** v0.35.0: the client's own pictures come before any stock photo. */
+export const SOURCE_RANK: Record<PictureSource, number> = { library: -1, unsplash: 0, pexels: 0, pixabay: 1, stocksnap: 2, rawpixel: 3, wikimedia: 4, flickr: 5, openverse: 6, ai: 9 };
 
 export const SOURCE_LABEL: Record<PictureSource, string> = {
+  library: "Client's own picture",
   unsplash: "Real photo · Unsplash",
   pixabay: "Real photo · Pixabay",
   pexels: "Real photo · Pexels",
@@ -237,5 +239,6 @@ export function aiNeeded(real: number, n = 3): number {
 /** The line recorded on the post when an option is chosen. */
 export function choiceNote(o: PictureOption, by: string): string {
   if (o.source === "ai") return `${by} chose the AI-generated picture (no real photo matched).`;
+  if (o.source === "library") return `${by} chose the client's own picture from the picture library${o.title ? `: ${o.title}` : ""}.`;
   return `${by} chose a real photo — ${SOURCE_LABEL[o.source].replace("Real photo · ", "")}${o.credit ? `, by ${o.credit}` : ""}${o.license ? ` (${o.license})` : ""}: ${o.page}`;
 }

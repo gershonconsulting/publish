@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "client-picture-library", title: "Each client's own picture library — their photos used first for their posts, best fit picked per post", version: "0.35.0", state: "validation", since: "2026-12-02",
+    note: "Olivier 2026-12-02 (Altavia first). Publish → Picture library (team) + /review/<token>/library (client reviewers, LinkedIn sign-in, logged). 3 picture options + Autopilot use the library before stock/AI. Waiting for Olivier's OK to merge" },
   { id: "review-linkedin-signin", title: "Review links need a LinkedIn sign-in, an access check per company, and a log (sign-ins, openings, approvals)", version: "0.34.0", state: "done", since: "2026-12-01",
     note: "Olivier 2026-12-01 (\"Approved by Olivier when it is done by the user is confusing\"). Posts + Knowledge links; reviewer email & its company domain let in, others ask → PUB-218; team sees a preview only; Publish → Review access & log" },
   { id: "review-email-preview", title: "Client review emails show each post as it will look on LinkedIn — picture included, full text", version: "0.33.0", state: "done", since: "2026-12-01",

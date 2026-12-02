@@ -21,7 +21,7 @@ type Item = {
   /** v0.27.0: pictures the client chooses from (one becomes the post's picture). */
   pictureChoices?: { id: string; width: number | null; height: number | null; url: string }[];
 };
-type Data = { client: string; logoUrl: string | null; agency: string; approvalName?: string | null; items: Item[]; viewer?: Viewer | null };
+type Data = { client: string; logoUrl: string | null; agency: string; approvalName?: string | null; items: Item[]; viewer?: Viewer | null; hasLibrary?: boolean };
 
 /** Batch a post was sent in (v4.41.0): the latest "submitted" event's
  *  "batch:<name>", else "<Company> — <Month YYYY>" of its planned date. */
@@ -97,6 +97,8 @@ export function ReviewClient({ token, focusBatch = null, focusPost = null }: { t
             <div className="text-xs text-gray-500">{data.agency} · content review</div>
             <h1 className="text-2xl font-bold text-gray-900">{data.approvalName || "Content to approve"}</h1>
           </div>
+          {/* v0.35.0: the company's own photos, used first for its posts. */}
+          {data.hasLibrary && <a href={`/review/${token}/library`} className="text-sm text-blue-700 hover:underline whitespace-nowrap">Your picture library</a>}
         </div>
         <div className="max-w-3xl mx-auto px-4 pb-3"><ViewerBar viewer={data.viewer} /></div>
       </header>

@@ -91,6 +91,7 @@ export function decide(
 export type LogEvent =
   | "signed_in" | "opened" | "access_requested" | "denied" | "preview"
   | "approved" | "approved_all" | "changes_requested" | "commented" | "picture_chosen"
+  | "library_added" | "library_edited" | "library_removed"
   | "kb_correct" | "kb_changes" | "kb_edited"
   | "access_granted" | "access_refused" | "access_removed" | "signed_out";
 
@@ -186,5 +187,6 @@ export function removePerson(s: AccessState, sub: string): AccessState {
 /** Only same-site paths of a review page may be the place a sign-in returns to. */
 export function safeNext(next: string | null | undefined): string | null {
   const s = (next || "").trim();
-  return /^\/(review|kb-review)\/[A-Za-z0-9_]+(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(s) ? s : null;
+  // v0.35.0: also the client's picture library page, /review/<token>/library.
+  return /^\/(review|kb-review)\/[A-Za-z0-9_]+(\/library)?(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(s) ? s : null;
 }

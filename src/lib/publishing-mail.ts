@@ -11,11 +11,10 @@
  *   - From:     "GC Publish · publish.gershon.ai" (internal), "Gershon Consulting · publish.gershon.ai" (clients)
  *               (v0.11.2 briefly used "GC " for clients too; reverted Nov 10)
  *               address publish@gershon.ai, replies go to social@gershonconsulting.com
- *   - Subject:  internal emails start with their number, e.g. "[PUB-201] Content inventory: …"
- *               PUB = the Publish platform; 1xx = client emails, 2xx = internal.
- *               v0.16.1: emails to the client carry no number in the subject — always
- *               "Publish by Gershon.AI - <Company (First name)> - <Month YYYY>"
- *               (clientSubject; was "Gershon Consulting Publish …" until v0.23.2); the number stays in the body header/footer.
+ *   - Subject:  v0.34.1 Gershon.AI standard for ALL emails (pubSubject / clientSubject):
+ *               "Publish by Gershon.AI - <Company> - <What> - <elements>". No [PUB-xxx] prefix any more;
+ *               PUB = the Publish platform; 1xx = client emails, 2xx = internal (header/footer).
+ *               (v0.16.1–v0.34.0 client format was "Publish by Gershon.AI - <Company (First name)> - <Month YYYY>".)
  *   - Body:     a header line and a footer naming publish.gershon.ai, the
  *               number and the audience, plus a direct link into the platform.
  *   - Links:    always https://publish.gershon.ai (never social.gershon.ai),
@@ -25,6 +24,8 @@
  * (the Publishing code still runs from Social's scheduled jobs until the
  * cutover) — change both together. The catalogue is docs/PUBLISH-EMAILS.md.
  */
+
+import { gaSubject } from "./ga-subject.js";
 
 export const PUBLISH_HOST = "publish.gershon.ai";
 export const PUBLISH_ORIGIN = `https://${PUBLISH_HOST}`;
@@ -104,23 +105,58 @@ export function publishFrom(audience: MailAudience): string {
 export const CLIENT_SUBJECT_PREFIX = "Publish by Gershon.AI";
 
 /**
- * Subject of every email that goes to a client's validator (PUB-1xx), v0.16.1.
- * v0.23.2: prefix changed to "Publish by Gershon.AI - <Company (First name)> - <Month YYYY>".
- * Olivier, 2026-11-10: "It should always be: Gershon Consulting Publish -
- * ClientCompanyName - Month to post", e.g.
- *   "Gershon Consulting Publish - Altavia (Alexandre) - November 2026".
- * The company is followed by the validator's first name in brackets when we
- * know it; the month is the month the posts are FOR (New York), not the send
- * month. `when` may be a ready-made label ("December 2026").
+ * v0.34.1 — Gershon.AI email subject standard (Olivier, approved "OK all" 2026-12-01),
+ * for EVERY Publish email, client and internal:
+ *   "Publish by Gershon.AI - <CLIENT> - <What the email is about> - <el1 · el2>"
+ * CLIENT is a company, never a person (the person goes in the elements); "All clients"
+ * for multi-client mail, "Gershon Consulting" for Gershon's own operations. Problems start
+ * the elements with "⚠ ". No prefixes: the PUB-xxx number lives in the header/footer only.
+ * Spec: gershonconsulting/radar supabase/functions/_shared/EMAIL_SUBJECT_STANDARD.md.
  */
-export function clientSubject(company: string | null | undefined, reviewerName: string | null | undefined, when: Date | string | null | undefined = null): string {
-  const name = (company || "").replace(/\s+/g, " ").trim() || "Your content";
-  const first = (reviewerName || "").trim().split(/\s+/)[0] || "";
-  const who = first && !name.toLowerCase().includes(`(${first.toLowerCase()})`) ? `${name} (${first})` : name;
-  const month = typeof when === "string" && when.trim()
+export const PUBLISH_TOOL = "Publish";
+export const ALL_CLIENTS = "All clients";
+export const GERSHON_OPS = "Gershon Consulting";
+
+export function pubSubject(client: string | null | undefined, what: string, elements: Array<string | null | undefined> = []): string {
+  return gaSubject(PUBLISH_TOOL, (client || "").trim() || ALL_CLIENTS, what, elements);
+}
+
+/** A problem element: "⚠ 13 posts". */
+export function warn(text: string): string {
+  return `⚠ ${text.replace(/^⚠\s*/, "")}`;
+}
+
+/** "Dec 1" — the New York day, for subjects. */
+export function nyShort(when: Date | number = Date.now()): string {
+  return new Date(when).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function monthLabel(when: Date | string | null | undefined): string {
+  return typeof when === "string" && when.trim()
     ? when.trim()
     : (when instanceof Date && !isNaN(when.getTime()) ? when : new Date()).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "America/New_York" });
-  return `${CLIENT_SUBJECT_PREFIX} - ${who} - ${month}`;
+}
+
+/**
+ * Subject of every email that goes to a client's validator (PUB-1xx).
+ * v0.34.1 (subject standard): "Publish by Gershon.AI - Altavia - December 2026 posts for review - Alexandre · 6 posts".
+ * The company alone is the CLIENT part (a trailing "(Name)" is dropped); the validator's first
+ * name is the first element. The month is the month the posts are FOR (New York), not the send
+ * month; `when` may be a ready-made label ("December 2026"). `more` = extra elements.
+ */
+export function clientSubject(
+  company: string | null | undefined,
+  reviewerName: string | null | undefined,
+  when: Date | string | null | undefined = null,
+  more: Array<string | null | undefined> = [],
+): string {
+  const name = (company || "").replace(/\s+/g, " ").trim().replace(/\s*\([^)]*\)\s*$/, "") || "Your company";
+  const first = (reviewerName || "").trim().split(/\s+/)[0] || "";
+  return pubSubject(name, `${monthLabel(when)} posts for review`, [first, ...more]);
 }
 
 /**
@@ -146,9 +182,42 @@ export function postsDigestHtml(posts: DigestPost[], maxChars = 1500): string {
     .join("");
 }
 
+/**
+ * Last line of defence for internal emails (PUB-2xx, and PUB-1xx routed to the team): a subject
+ * already in the standard is kept; anything else gets the standard wrapper, without any old
+ * "[PUB-xxx] " prefix (the number stays in the header/footer). Idempotent.
+ */
+export function internalSubject(mail: PubMail, subject: string, client?: string | null): string {
+  const title = (subject || "").replace(/\s+/g, " ").trim().replace(/^\[PUB-\d+\]\s*/, "");
+  if (title.startsWith(`${CLIENT_SUBJECT_PREFIX} - `)) return title;
+  return standardOf(mail, title) ?? pubSubject(client, title || PUBLISH_MAILS[mail].title);
+}
+
+/**
+ * Plain subjects still built in publishing.ts / autopilot.ts, mapped to the standard
+ * (company out of the title into CLIENT, counts into the elements, ⚠ for problems).
+ */
+function standardOf(mail: PubMail, t: string): string | null {
+  let m: RegExpMatchArray | null;
+  if (mail === "READY_FOR_PUBLISHING" && (m = t.match(/^Ready for publishing: (\d+ posts?) validated(?: — (.+))?$/))) {
+    const companies = (m[2] || "").split(", ").map((c) => c.trim()).filter((c) => c && c !== "—");
+    return pubSubject(companies.length === 1 ? companies[0] : null, "Ready for publishing", [`${m[1]} validated`, ...(companies.length > 1 ? companies.slice(0, 4) : [])]);
+  }
+  if (mail === "AUTOPILOT_TEAM_CHECK" && (m = t.match(/^Autopilot: (.+) — (.+) to check before the client$/))) {
+    return pubSubject(m[1], `Autopilot ${m[2]} posts to check before the client`);
+  }
+  if (mail === "AUTOPILOT_REWROTE" && (m = t.match(/^Autopilot rewrote (\d+ posts?) from your comments$/))) {
+    return pubSubject(null, "Autopilot rewrote posts from comments", [m[1]]);
+  }
+  if (mail === "AUTOPILOT_SCHEDULE_FAILED") {
+    return pubSubject(null, "Autopilot could not schedule approved posts", [warn("action needed")]);
+  }
+  return null;
+}
+
+/** @deprecated v0.34.1 — no more "[PUB-xxx]" in subjects; kept as an alias of internalSubject. */
 export function numberedSubject(mail: PubMail, subject: string): string {
-  const no = PUBLISH_MAILS[mail].no;
-  return subject.startsWith(`[${no}]`) ? subject : `[${no}] ${subject}`;
+  return internalSubject(mail, subject);
 }
 
 /** Wraps a body in the Publish header + footer and the direct-link button. */

@@ -20,7 +20,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { deliveryScope } from "@/lib/publish-caller";
 import { refusedStatus, resolvePublishExtensionCaller } from "@/lib/publish-extension-caller";
 import prisma from "@/lib/db-raw";
-import { getPublisherState, getSettings, resolveTag, savePublisherState, sweep } from "@/lib/publishing";
+import { getPublisherState, getSettings, savePublisherState, sweep } from "@/lib/publishing";
 import { hasTag, liSegments, type LiSegment } from "@/lib/company-tag";
 import { listBrowsers, shouldHandTo, validBrowserId } from "@/lib/publish-browsers";
 
@@ -82,10 +82,12 @@ export async function GET(req: NextRequest) {
         // v0.24.0 (extension 0.3.0): the company tag as a piece the browser TYPES,
         // so LinkedIn turns it into a real tag. Older extensions ignore `segments`.
         let segments: LiSegment[] | undefined;
-        if (d.platform === "LINKEDIN" && d.clientId && d.text) {
+        if (d.platform === "LINKEDIN" && d.text) {
           try {
-            const tag = await resolveTag(orgId, d.clientId);
-            if (!tag.off && tag.name && hasTag(d.text, tag.name)) segments = liSegments(d.text, [tag.name]);
+            // v0.33.0: the company tag + every page picked with "@" in the editor.
+            const { mentionsForDelivery } = await import("@/lib/mentions");
+            const names = (await mentionsForDelivery(orgId, d.contentId, d.clientId)).map((m) => m.name).filter((n) => hasTag(d.text, n));
+            if (names.length) segments = liSegments(d.text, names);
           } catch { /* plain text, as before */ }
         }
         return NextResponse.json({

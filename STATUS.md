@@ -1,5 +1,14 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-02 (v0.35.0 client picture library)
+Last updated: 2026-12-02 (v0.36.0 @ mentions of company pages)
+
+## v0.36.0 — @ mentions of company pages in the editor (Olivier 2026-12-01, LinkedIn first; PR #60 approved "All ok" 2026-12-02, merged with main as 0.36.0 because 0.33.0–0.35.0 shipped meanwhile)
+- ✅ Post editor (new post + post panel, also used by Approvals → Edit post): type @ + first letters → LinkedIn pages with logo (when LinkedIn gives it) and page address / page id; ↑↓ Enter/Tab to pick, Esc to close
+- ✅ Suggestions: pages used before (li_mention_lib) → our companies' @tag pages → pages of every LinkedIn connection → learned page names → LinkedIn organization lookup by page address (vanity guesses from the name, or a pasted linkedin.com/company/… URL). LinkedIn has no public page-name search
+- ✅ Picked pages saved per post in org_settings post_mentions:<contentId> (no schema change), kept through draft / edit / schedule; pruned to the @names still in the text
+- ✅ Publishing: API route → little-text mention @[Name](urn) for every picked page + company tag (longest name first); Chrome extension route → segments typed and picked from LinkedIn's list (existing extension 0.3.0, matches by name)
+- ✅ Editor warnings: @name typed without a pick = plain text on LinkedIn; company tag without page id; post not going to LinkedIn; main text used on X (X tags are @handles)
+- ✅ After merging main: tests 231/231 (mentions 7), tsc clean, next build OK
+- ❌ Extension route picks by name in LinkedIn's list — two pages with the exact same name may pick the wrong one (API route uses the page id)
 
 ## v0.35.0 — each client's own picture library (Olivier 2026-12-02: "for them to store their own library of pictures so we can use their pictures rather than ours. And then we pick and choose from the content which one is the most appropriate" — Altavia first, then all clients)
 - ✅ Publish → Picture library (client menu; "Picture libraries" in the workspace menu with counts): add many pictures at once (resized in the browser ≤ 2048 px JPEG + 480 px thumbnail), name / what it shows / words, remove, "used in N posts"

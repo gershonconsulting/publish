@@ -6,7 +6,7 @@ import { useSelectedClient } from "@/lib/selected-client";
 import { ItemPanel } from "@/components/publishing/item-panel";
 import type { ClientLite } from "@/components/publishing/shared";
 
-type Approval = { token: string; name: string; clientId: string | null; scopeName: string; createdAt: string; updatedAt: string | null; count: number; url: string };
+type Approval = { token: string; name: string; clientId: string | null; scopeName: string; createdAt: string; updatedAt: string | null; count: number; approved: number; url: string };
 type Item = { id: string; title: string | null; text: string; status: string; clientId: string | null; createdAt: string };
 type Limits = { x: number; linkedin: number; images?: number; requireImage?: boolean };
 type Selection = { items: Item[]; clients: ClientLite[]; workspace: string; limits: Limits; canWrite: boolean };
@@ -44,6 +44,19 @@ export function ApprovalsClient() {
     return () => { active = false; };
   }, [clientId, revision]);
 
+  // v0.38.0: keep "X/Y posts approved" current while the page stays open (client approves on the link).
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      read(`/api/publishing/approvals${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`)
+        .then((d) => { if (active) setLinks(d.links); }).catch(() => {});
+    };
+    const timer = setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [clientId]);
+
   return <main className="p-6 space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-semibold text-gray-900">Approval links</h2>
@@ -64,21 +77,28 @@ export function ApprovalsClient() {
     {loading ? <p className="text-sm text-gray-500">Loading approval links…</p> : !error && (links.length ? <>
       <div className="space-y-3 md:hidden">{links.map((a) => <article key={a.token} className="rounded-lg border bg-white p-4 space-y-3">
         <h3 className="font-medium text-gray-900 break-words">{a.name}</h3>
-        <p className="text-sm text-gray-600">{a.scopeName} · {a.count} post{a.count === 1 ? "" : "s"}</p>
+        <p className="text-sm text-gray-600 flex flex-wrap items-center gap-2">{a.scopeName} · <ApprovedCount approved={a.approved} total={a.count} /></p>
         <p className="text-xs text-gray-500">Created {new Date(a.createdAt).toLocaleString()}{a.updatedAt ? ` · edited ${new Date(a.updatedAt).toLocaleString()}` : ""}</p>
         <LinkActions url={a.url} onEdit={canWrite ? () => { setEditing(a.token); setCreating(false); setCreated(null); } : undefined} />
       </article>)}</div>
       <div className="hidden md:block overflow-x-auto border rounded-lg bg-white">
       <table className="w-full text-left text-sm">
-        <thead className="bg-gray-50 text-gray-600"><tr>{["Request", "Client / workspace", "Created", "Posts", "Link"].map((label) => <th key={label} className="p-3 font-medium">{label}</th>)}</tr></thead>
+        <thead className="bg-gray-50 text-gray-600"><tr>{["Request", "Client / workspace", "Created", "Approved", "Link"].map((label) => <th key={label} className="p-3 font-medium">{label}</th>)}</tr></thead>
         <tbody>{links.map((a) => <tr key={a.token} className="border-t align-top">
           <td className="p-3 font-medium text-gray-900">{a.name}</td><td className="p-3">{a.scopeName}</td>
-          <td className="p-3 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}{a.updatedAt && <div className="text-xs text-gray-500">edited {new Date(a.updatedAt).toLocaleString()}</div>}</td><td className="p-3">{a.count}</td>
+          <td className="p-3 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}{a.updatedAt && <div className="text-xs text-gray-500">edited {new Date(a.updatedAt).toLocaleString()}</div>}</td><td className="p-3 whitespace-nowrap"><ApprovedCount approved={a.approved} total={a.count} /></td>
           <td className="p-3"><LinkActions url={a.url} onEdit={canWrite ? () => { setEditing(a.token); setCreating(false); setCreated(null); } : undefined} /></td>
         </tr>)}</tbody>
       </table>
     </div></> : <p className="text-sm text-gray-500 border border-dashed rounded-lg p-6 text-center">No approval links yet{clientId ? " for this client" : ""}.</p>)}
   </main>;
+}
+
+function ApprovedCount({ approved, total }: { approved: number; total: number }) {
+  const done = total > 0 && approved === total;
+  const tone = done ? "bg-emerald-50 text-emerald-800 border-emerald-200" : approved > 0 ? "bg-amber-50 text-amber-900 border-amber-200" : "bg-gray-50 text-gray-700 border-gray-200";
+  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${tone}`} title="Counted from each post's current status">
+    {approved}/{total} post{total === 1 ? "" : "s"} approved</span>;
 }
 
 function LinkActions({ url, onEdit }: { url: string; onEdit?: () => void }) {

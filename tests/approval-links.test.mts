@@ -166,3 +166,22 @@ test("v0.31.0: only posts the team still holds go to Waiting for approval", asyn
   assert.equal(approvalUpdate.safeParse({ token: "ga_x", name: "n", ids: ["a"] }).success, false);
   assert.equal(approvalUpdate.safeParse({ token: tok, name: "n", ids: [] }).success, false);
 });
+
+test("v0.38.0: X/Y approved follows each post's current status, both ways", async () => {
+  const { approvalProgress } = ((model as any).default ?? model) as typeof model;
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const posts = ids.map((id) => ({ id, status: "IN_REVIEW" }));
+  posts[0].status = "APPROVED"; // already approved when the link was created
+  posts[1].status = "SCHEDULED";
+  posts[2].status = "PUBLISHED";
+  assert.deepEqual(approvalProgress(posts, ids), { approved: 3, total: 8 });
+  posts[3].status = "APPROVED";
+  assert.deepEqual(approvalProgress(posts, ids), { approved: 4, total: 8 });
+  posts[3].status = "IN_REVIEW";
+  assert.deepEqual(approvalProgress(posts, ids), { approved: 3, total: 8 });
+  posts[4].status = "CHANGES_REQUESTED";
+  assert.deepEqual(approvalProgress(posts, ids), { approved: 3, total: 8 });
+  // posts outside the link never count; deleted posts leave both numbers
+  assert.deepEqual(approvalProgress([...posts.slice(1), { id: "x", status: "APPROVED" }], ids), { approved: 2, total: 7 });
+  assert.deepEqual(approvalProgress([], []), { approved: 0, total: 0 });
+});

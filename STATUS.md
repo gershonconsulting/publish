@@ -6,7 +6,8 @@ Last updated: 2026-12-07 (v0.38.0 approvals counter)
 - ✅ Counted from each post's CURRENT status at every load (lib/approval-links-model.ts approvalProgress): APPROVED, SCHEDULED, PUBLISHED, PARTIAL count; back to validation → stops counting; deleted posts leave both numbers. One query for all links
 - ✅ List refreshes every minute and when the tab regains focus
 - ✅ tests (approval-links 7/7), tsc clean, next build OK; no schema change
-- ❌ Waiting for Olivier's "ship it" (numbered 0.38.0 because PR #66 holds 0.37.0)
+- ✅ Live 2026-12-07 (Olivier "ship it"): merged PR #70 (publish@ef242d2), deployed social deploy/publish@b324545 — /api/ping 0.38.0 build 78
+- ❌ Not seen in the Approvals list on live yet (no signed-in Publish browser reachable)
 
 ## v0.36.1 — @Altavia found nothing (Olivier 2026-12-02: "No LinkedIn page found with that name", URL after @ did not work either)
 - ✅ Cause: the page lookup used ONE LinkedIn connection (could be a personal profile or an expired token) and hid LinkedIn's refusal as "not found"; the URL fallback used the same lookup; numeric page addresses were rejected

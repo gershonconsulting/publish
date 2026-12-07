@@ -264,3 +264,5 @@ Check live: GET https://publish.gershon.ai/api/ping (version + build).
 
 ## Other open items
 Full history: HANDOFF.txt and git log. Project knowledge base: claude/Publish platform — knowledge base.md.
+
+- ✅ 2026-12-07 (Olivier: "Don't create report for week-ends"): publishing-daily sends no team digest and no reviewer reminders on Saturday/Sunday (New York). Connection upkeep, LinkedIn expiry alerts and the Monday reports unchanged. ?weekend=1 overrides.

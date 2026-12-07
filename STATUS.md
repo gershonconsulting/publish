@@ -1,5 +1,10 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-02 (v0.36.1 @ mention lookup fix)
+Last updated: 2026-12-07 (v0.36.2 approved count on the Approvals list)
+
+## v0.36.2 — Approvals list: "3/8 posts approved" on every link (Olivier 2026-12-07)
+- ✅ Each line of Approvals (table + phone cards) shows approved / total, read from the posts' current status on every load; refreshed when coming back to the tab and every minute
+- ✅ Approved = APPROVED, SCHEDULED, PUBLISHED, PARTIAL, FAILED (all went through approval); posts already approved when the link was created count; sent back to "Waiting for approval" → count goes down. Total = the link's posts that still exist
+- ✅ lib/approval-links-model.ts approvalProgress / progressLabel (pure, tested); API GET /api/publishing/approvals returns approved + total; no schema change
 
 ## v0.36.1 — @Altavia found nothing (Olivier 2026-12-02: "No LinkedIn page found with that name", URL after @ did not work either)
 - ✅ Cause: the page lookup used ONE LinkedIn connection (could be a personal profile or an expired token) and hid LinkedIn's refusal as "not found"; the URL fallback used the same lookup; numeric page addresses were rejected

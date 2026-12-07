@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import * as model from "../src/lib/approval-links-model.ts";
-const { approvalInput, approvalRecord, approvalScope, approvalActionIds } = ((model as any).default ?? model) as typeof model;
+const { approvalInput, approvalRecord, approvalScope, approvalActionIds, approvalProgress, progressLabel } = ((model as any).default ?? model) as typeof model;
 
 test("three mixed-status posts stay selected through approval, publication and a new submission batch", () => {
   const posts = [
@@ -22,6 +22,24 @@ test("three mixed-status posts stay selected through approval, publication and a
   posts[1].status = "PUBLISHED";
   const reloaded = approvalRecord.parse(JSON.parse(persisted));
   assert.deepEqual(approvalScope(posts, reloaded.ids).map((p) => p.id), request.ids);
+});
+
+test("approved count follows the posts' current status, both ways (3/8 -> 4/8 -> 3/8)", () => {
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const posts = [
+    { id: "a", status: "APPROVED" }, { id: "b", status: "SCHEDULED" }, { id: "c", status: "PUBLISHED" },
+    { id: "d", status: "IN_REVIEW" }, { id: "e", status: "IN_REVIEW" }, { id: "f", status: "DRAFT" },
+    { id: "g", status: "CHANGES_REQUESTED" }, { id: "h", status: "IN_REVIEW" },
+    { id: "not-in-link", status: "APPROVED" },
+  ];
+  assert.deepEqual(approvalProgress(posts, ids), { approved: 3, total: 8 });
+  assert.equal(progressLabel(approvalProgress(posts, ids)), "3/8 posts approved");
+  posts[3].status = "APPROVED";
+  assert.equal(progressLabel(approvalProgress(posts, ids)), "4/8 posts approved");
+  posts[3].status = "IN_REVIEW";
+  assert.equal(progressLabel(approvalProgress(posts, ids)), "3/8 posts approved");
+  assert.deepEqual(approvalProgress(posts.filter((p) => p.id !== "h"), ids), { approved: 3, total: 7 }, "a deleted post leaves the total");
+  assert.equal(progressLabel(approvalProgress([{ id: "a", status: "APPROVED" }], ["a"])), "1/1 post approved");
 });
 
 test("missing or deleted selected posts never fall back to other content", () => {

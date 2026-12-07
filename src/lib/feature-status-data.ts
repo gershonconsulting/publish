@@ -34,6 +34,8 @@ export const FEATURES: Feature[] = [
     note: "PUB-101/102/103: author line, full text (no 1200-char cut), picture or the 3 picture options, X version" },
   { id: "no-auto-schedule", title: "Approved client posts are no longer scheduled automatically — the team picks the date", version: "0.32.0", state: "validation", since: "2026-11-30",
     note: "Olivier 2026-11-30 (Altavia: approved post went out the next day). Posts the system had already scheduled go back to Approved; INTERNAL Autopilot companies unchanged" },
+  { id: "approvals-progress", title: "Approvals list shows \"3/8 posts approved\" on every link, from the posts' current status", version: "0.36.2", state: "validation", since: "2026-12-07",
+    note: "Olivier 2026-12-07. Posts already approved when the link was made count; goes up and down as posts are approved or sent back" },
   { id: "approvals-editable", title: "Approvals editable (name, posts, edit a post in place); posts in a link go straight to \"Waiting for approval\"; no automatic rewrite from client comments", version: "0.31.0", state: "validation", since: "2026-11-30",
     note: "Aina's requests (2026-11-27)" },
   { id: "saved-approval-links", title: "Approvals — named links with a fixed selection of posts in any status, plus reusable link history", version: "0.30.0", state: "validation", since: "2026-11-27",

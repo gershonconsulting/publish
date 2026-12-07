@@ -5,8 +5,9 @@ import { Copy, ExternalLink, Pencil, Plus } from "lucide-react";
 import { useSelectedClient } from "@/lib/selected-client";
 import { ItemPanel } from "@/components/publishing/item-panel";
 import type { ClientLite } from "@/components/publishing/shared";
+import { progressLabel } from "@/lib/approval-links-model";
 
-type Approval = { token: string; name: string; clientId: string | null; scopeName: string; createdAt: string; updatedAt: string | null; count: number; url: string };
+type Approval = { token: string; name: string; clientId: string | null; scopeName: string; createdAt: string; updatedAt: string | null; count: number; approved: number; total: number; url: string };
 type Item = { id: string; title: string | null; text: string; status: string; clientId: string | null; createdAt: string };
 type Limits = { x: number; linkedin: number; images?: number; requireImage?: boolean };
 type Selection = { items: Item[]; clients: ClientLite[]; workspace: string; limits: Limits; canWrite: boolean };
@@ -43,6 +44,20 @@ export function ApprovalsClient() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [clientId, revision]);
+  // v0.36.2: the "3/8 posts approved" count follows the posts' current status — refreshed
+  // quietly when the team comes back to this tab and every minute while it stays open.
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      read(`/api/publishing/approvals${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`)
+        .then((d) => { if (active) setLinks(d.links); }).catch(() => {});
+    };
+    const timer = setInterval(refresh, 60_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { active = false; clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [clientId]);
 
   return <main className="p-6 space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -64,7 +79,7 @@ export function ApprovalsClient() {
     {loading ? <p className="text-sm text-gray-500">Loading approval links…</p> : !error && (links.length ? <>
       <div className="space-y-3 md:hidden">{links.map((a) => <article key={a.token} className="rounded-lg border bg-white p-4 space-y-3">
         <h3 className="font-medium text-gray-900 break-words">{a.name}</h3>
-        <p className="text-sm text-gray-600">{a.scopeName} · {a.count} post{a.count === 1 ? "" : "s"}</p>
+        <p className="text-sm text-gray-600">{a.scopeName} · <Progress a={a} /></p>
         <p className="text-xs text-gray-500">Created {new Date(a.createdAt).toLocaleString()}{a.updatedAt ? ` · edited ${new Date(a.updatedAt).toLocaleString()}` : ""}</p>
         <LinkActions url={a.url} onEdit={canWrite ? () => { setEditing(a.token); setCreating(false); setCreated(null); } : undefined} />
       </article>)}</div>
@@ -73,12 +88,17 @@ export function ApprovalsClient() {
         <thead className="bg-gray-50 text-gray-600"><tr>{["Request", "Client / workspace", "Created", "Posts", "Link"].map((label) => <th key={label} className="p-3 font-medium">{label}</th>)}</tr></thead>
         <tbody>{links.map((a) => <tr key={a.token} className="border-t align-top">
           <td className="p-3 font-medium text-gray-900">{a.name}</td><td className="p-3">{a.scopeName}</td>
-          <td className="p-3 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}{a.updatedAt && <div className="text-xs text-gray-500">edited {new Date(a.updatedAt).toLocaleString()}</div>}</td><td className="p-3">{a.count}</td>
+          <td className="p-3 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}{a.updatedAt && <div className="text-xs text-gray-500">edited {new Date(a.updatedAt).toLocaleString()}</div>}</td><td className="p-3 whitespace-nowrap"><Progress a={a} /></td>
           <td className="p-3"><LinkActions url={a.url} onEdit={canWrite ? () => { setEditing(a.token); setCreating(false); setCreated(null); } : undefined} /></td>
         </tr>)}</tbody>
       </table>
     </div></> : <p className="text-sm text-gray-500 border border-dashed rounded-lg p-6 text-center">No approval links yet{clientId ? " for this client" : ""}.</p>)}
   </main>;
+}
+
+function Progress({ a }: { a: Approval }) {
+  const done = a.total > 0 && a.approved === a.total;
+  return <span className={`font-medium ${done ? "text-emerald-700" : a.approved ? "text-amber-700" : "text-gray-700"}`}>{progressLabel(a)}</span>;
 }
 
 function LinkActions({ url, onEdit }: { url: string; onEdit?: () => void }) {

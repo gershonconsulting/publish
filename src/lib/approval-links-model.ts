@@ -44,3 +44,20 @@ export const SUBMITTABLE = ["DRAFT", "CHANGES_REQUESTED"] as const;
 export function idsToSubmit<T extends { id: string; status: string }>(items: T[], ids: string[]): string[] {
   return approvalScope(items, ids).filter((i) => (SUBMITTABLE as readonly string[]).includes(i.status)).map((i) => i.id);
 }
+
+/**
+ * v0.36.2 (Olivier 2026-12-07): "3/8 posts approved" on every line of the Approvals list.
+ * Counted from the posts' CURRENT status, so it moves both ways: a post approved after the
+ * link was made adds one, a post sent back to "Waiting for approval" removes one. A post
+ * that was already approved when the link was created counts too. Scheduled, published,
+ * partly published and failed posts all went through approval, so they count as approved.
+ * Total = the link's posts that still exist (deleted posts are not on the link any more).
+ */
+export const APPROVED_STATUSES = ["APPROVED", "SCHEDULED", "PUBLISHED", "PARTIAL", "FAILED"] as const;
+export function approvalProgress<T extends { id: string; status: string }>(items: T[], ids: string[]): { approved: number; total: number } {
+  const mine = approvalScope(items, ids);
+  return { approved: mine.filter((i) => (APPROVED_STATUSES as readonly string[]).includes(i.status)).length, total: mine.length };
+}
+export function progressLabel(p: { approved: number; total: number }): string {
+  return `${p.approved}/${p.total} post${p.total === 1 ? "" : "s"} approved`;
+}

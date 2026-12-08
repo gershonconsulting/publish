@@ -34,6 +34,12 @@ async function syncAllConnLogs(orgId: string): Promise<number> {
   return n;
 }
 
+/** Saturday or Sunday in America/New_York. */
+function isNyWeekend(d: Date): boolean {
+  const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(d);
+  return wd === "Sat" || wd === "Sun";
+}
+
 export async function POST(req: NextRequest) {
   const secret = process.env.CRON_SECRET || process.env.DIGEST_SECRET || process.env.HEALTH_SECRET;
   if (!secret || (req.headers.get("authorization") || "") !== `Bearer ${secret}`) {
@@ -45,9 +51,13 @@ export async function POST(req: NextRequest) {
     const forceConn = qs.get("connReport") === "1";
     const forceFeatures = qs.get("featureStatus") === "1";
     const out: Record<string, unknown> = {};
+    // Olivier 2026-12-07: "Don't create report for week-ends." On Saturday and Sunday (New York)
+    // no team digest and no reviewer reminders go out; connection upkeep and the Monday reports
+    // are untouched. ?weekend=1 overrides.
+    const weekend = isNyWeekend(new Date()) && qs.get("weekend") !== "1";
     for (const orgId of await orgsForInventory()) {
-      const reminders = await remindReviewers(orgId);
-      const digest = await teamDigest(orgId, Date.now(), force);
+      const reminders = weekend ? [] : await remindReviewers(orgId);
+      const digest = weekend ? { sent: false, rows: [], unchanged: false, skipped: "weekend" } : await teamDigest(orgId, Date.now(), force);
       const liExpiring = await remindLiExpiring(orgId).catch(() => []);
       const connLogs = await syncAllConnLogs(orgId).catch(() => 0);
       const connReport = await weeklyConnReport(orgId, Date.now(), forceConn).catch((e) => ({ sent: false, skipped: e instanceof Error ? e.message : "failed" }));

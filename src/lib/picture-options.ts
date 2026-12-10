@@ -27,6 +27,8 @@ export type PictureOption = {
   page: string;
   /** Unsplash only: the download_location to call when the photo is used (API guidelines). */
   track?: string;
+  /** v0.37.0: library pictures only — true when the CLIENT added it (their own library), false when the Gershon team did. */
+  own?: boolean;
   /** AI options only. */
   dataB64?: string;
   mime?: string;
@@ -229,6 +231,49 @@ export function pickThree(candidates: PictureOption[], exclude: string[] = [], n
     if (c.source === "ai" && !seen.has(c.id)) out.push(c);
   }
   return out;
+}
+
+/**
+ * v0.37.0 (Olivier 2026-12-02: "We now suggest 3 pictures per post and the user selects one.
+ * One from AI, one from library of real pictures (we need one per client), one from their own
+ * library"): the 3 options are one of each kind, in that order —
+ *   1. AI-generated;
+ *   2. a real photo: the client's library pictures added by the Gershon team first, stock photos after;
+ *   3. the client's own picture (added by the client on their review link).
+ * A kind with nothing to offer is filled by the others (own → real → AI), never left empty.
+ */
+export function pickMix(p: { ai: PictureOption[]; real: PictureOption[]; own: PictureOption[] }, n = 3): PictureOption[] {
+  const pools = [p.ai.slice(), p.real.slice(), p.own.slice()];
+  const out: PictureOption[] = [];
+  const take = (pool: PictureOption[]) => {
+    while (pool.length) {
+      const c = pool.shift()!;
+      if (!out.some((x) => x.id === c.id || (c.url && x.url === c.url))) return c;
+    }
+    return null;
+  };
+  // One of each kind first.
+  for (const pool of pools) {
+    if (out.length >= n) break;
+    const c = take(pool);
+    if (c) out.push(c);
+  }
+  // Gaps: the client's own pictures, then real photos, then AI.
+  for (const pool of [pools[2], pools[1], pools[0]]) {
+    while (out.length < n) {
+      const c = take(pool);
+      if (!c) break;
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+/** What the client (and the team) sees under each option. */
+export function optionLabel(o: Pick<PictureOption, "source" | "own">): string {
+  if (o.source === "ai") return "AI-generated";
+  if (o.source === "library") return o.own ? "From your own library" : "Real photo · your company's library";
+  return SOURCE_LABEL[o.source];
 }
 
 /** How many AI pictures to make so there are n options. */

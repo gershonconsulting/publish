@@ -33,6 +33,7 @@ const LABEL: Record<string, [string, string]> = {
   changes_requested: ["Asked for changes", "bg-orange-50 text-orange-800"],
   commented: ["Commented", "bg-violet-50 text-violet-800"],
   picture_chosen: ["Chose a picture", "bg-violet-50 text-violet-800"],
+  picture_uploaded: ["Uploaded own picture", "bg-violet-50 text-violet-800"],
   library_added: ["Added to picture library", "bg-violet-50 text-violet-800"],
   library_edited: ["Edited a library picture", "bg-violet-50 text-violet-800"],
   library_removed: ["Removed a library picture", "bg-gray-50 text-gray-700"],

@@ -12,10 +12,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-raw";
 import { publishingCaller } from "@/lib/publishing-auth";
 import { IMAGE_MIMES, MAX_IMAGE_BYTES } from "@/lib/publishing";
-import { addPictureChoice, clearPictureChoices, getChoices, removePictureChoice } from "@/lib/picture-choices";
+import { addPictureChoice, clearPictureChoices, getChoices, offerOptionsToClient, removePictureChoice } from "@/lib/picture-choices";
 import { MAX_CHOICES } from "@/lib/picture-choices-model";
-import { optionsBytes } from "@/lib/picture-options-db";
-import { SOURCE_LABEL } from "@/lib/picture-options";
 
 async function owned(orgId: string, id: string) {
   const item = await prisma.contentItem.findFirst({ where: { id, organizationId: orgId }, include: { deliveries: true } });
@@ -45,13 +43,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (o.error) return o.error;
     const b = (await req.json().catch(() => null)) as { dataB64?: string; mime?: string; width?: number; height?: number; label?: string; fromOptions?: boolean } | null;
     if (b?.fromOptions) {
-      const found = await optionsBytes(c.orgId, id);
-      if (!found.length) return NextResponse.json({ success: false, error: "Show the 3 options first." }, { status: 400 });
-      await clearPictureChoices(c.orgId, id);
-      for (const f of found.slice(0, MAX_CHOICES)) {
-        await addPictureChoice(c.orgId, id, { dataB64: f.dataB64, mime: f.mime, width: f.o.width, height: f.o.height, label: SOURCE_LABEL[f.o.source], track: f.o.source === "unsplash" ? f.o.track : undefined });
-      }
-      return NextResponse.json({ success: true, data: { loaded: Math.min(found.length, MAX_CHOICES) } });
+      const loaded = await offerOptionsToClient(c.orgId, id);
+      if (!loaded) return NextResponse.json({ success: false, error: "Show the 3 options first." }, { status: 400 });
+      return NextResponse.json({ success: true, data: { loaded } });
     }
     const mime = (b?.mime || "").toLowerCase();
     const data = (b?.dataB64 || "").replace(/^data:[^,]+,/, "");

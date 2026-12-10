@@ -12,17 +12,22 @@
  *
  * v0.35.0: the CLIENT'S OWN pictures (Publish → Picture library) come first, best fit
  * for the post first; stock photos only fill what the library could not, AI last.
+ *
+ * v0.37.0 (Olivier 2026-12-02): the 3 options are one of each kind — 1 AI-generated,
+ * 1 real photo (the client's library pictures added by our team, else stock), 1 of the
+ * client's OWN pictures (added by the client) — see pickMix() in lib/picture-options.ts.
  */
 import prisma from "@/lib/db-raw";
 import { addEvent, MEDIA_SELECT, markChanged } from "@/lib/publishing";
-import { aiNeeded, choiceNote, fallbackQueries, fromOpenverse, fromPexels, fromPixabay, fromUnsplash, keywordsFor, pickThree, type PictureOption } from "@/lib/picture-options";
+import { choiceNote, fallbackQueries, fromOpenverse, fromPexels, fromPixabay, fromUnsplash, keywordsFor, pickMix, pickThree, type PictureOption } from "@/lib/picture-options";
 import { unsplashTrackUrl } from "@/lib/picture-choices-model";
 import { libraryOptionId, libraryScope, parseLibraryOptionId, rankLibrary, type LibraryPicture } from "@/lib/picture-library-model";
 import { attachLibraryPicture, getLibrary, getPictureBytes } from "@/lib/picture-library";
 
 const UA = "GershonPublish/1.0 (+https://publish.gershon.ai)";
 const MAX_BYTES = 5 * 1024 * 1024;
-type Cache = { query: string; shown: string[]; options: PictureOption[]; at: string };
+/** mix: 1 = options made the v0.37.0 way (AI + real + own); older caches are prepared again. */
+type Cache = { query: string; shown: string[]; options: PictureOption[]; at: string; mix?: number };
 
 const env = (k: string): string | undefined => {
   try {
@@ -151,7 +156,7 @@ function libraryOption(scope: string, p: LibraryPicture): PictureOption {
   return {
     id: libraryOptionId(scope, p.id), source: "library", thumb: `/api/publishing/library/${scope}/${p.id}?size=thumb`, url: "",
     width: p.width, height: p.height, title: (p.name || p.description || "").slice(0, 140),
-    credit: p.byClient && p.by ? `Added by ${p.by}` : "", license: "", page: "",
+    credit: p.byClient && p.by ? `Added by ${p.by}` : "", license: "", page: "", own: !!p.byClient,
   };
 }
 
@@ -176,16 +181,24 @@ export async function findOptions(orgId: string, itemId: string, o: { refresh?: 
   const base = await ideaOf(orgId, itemId);
   if (!base) return null;
   const prev = await readCache(orgId, itemId);
-  // v0.35.0: options kept from before the client had pictures are prepared again with them.
-  const stale = prev && !prev.options.some((x) => x.source === "library") && (await getLibrary(orgId, libraryScope(base.clientId)).catch(() => [])).length > 0;
+  // v0.37.0: options made before the AI + real + own mix are prepared again.
+  const stale = !!prev && prev.mix !== 1;
   if (prev && !o.refresh && !o.query && !stale) return prev;
   const query = (o.query || "").trim().slice(0, 80) || (prev && o.refresh ? prev.query : "") || keywordsFor(base.idea) || "business team";
   const shown = o.refresh && prev && (!o.query || o.query === prev.query) ? prev.shown : [];
-  // v0.35.0: the client's own pictures first.
-  let options = (await libraryOptions(orgId, libraryScope(base.clientId), o.query ? query : base.idea, shown, !!o.query)).slice(0, 3);
-  if (options.length < 3) options = [...options, ...pickThree(await searchRealPhotos(query), shown, 3 - options.length)];
-  if (options.length < 3) options = [...options, ...(await aiOptions(orgId, base.clientId, base.idea, aiNeeded(options.length)))];
-  const c: Cache = { query, shown: [...shown, ...options.map((x) => x.id)].slice(-60), options, at: new Date().toISOString() };
+  const lib = await libraryOptions(orgId, libraryScope(base.clientId), o.query ? query : base.idea, shown, !!o.query);
+  const own = lib.filter((x) => x.own);
+  const teamLib = lib.filter((x) => !x.own);
+  // Real photos: the client's library pictures added by our team first, then stock photos
+  // (enough of them to fill the "own" slot too when the client has no pictures yet).
+  const stockNeeded = Math.max(0, 1 - teamLib.length) + (own.length ? 0 : 1);
+  const stock = stockNeeded > 0 ? pickThree(await searchRealPhotos(query), shown, Math.min(3, stockNeeded + 1)) : [];
+  const real = [...teamLib, ...stock];
+  // One AI picture always (the AI slot); more only if real + own cannot fill the other two.
+  const aiCount = 1 + (2 - Math.min(2, real.length + own.length));
+  const ai = await aiOptions(orgId, base.clientId, base.idea, Math.min(3, aiCount));
+  const options = pickMix({ ai, real, own });
+  const c: Cache = { query, shown: [...shown, ...options.map((x) => x.id)].slice(-60), options, at: new Date().toISOString(), mix: 1 };
   await writeCache(orgId, itemId, c);
   return c;
 }

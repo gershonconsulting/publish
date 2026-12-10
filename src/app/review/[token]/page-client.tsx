@@ -7,7 +7,9 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, CheckCheck, Loader2, MessageSquare, PencilLine } from "lucide-react";
+import { Check, CheckCheck, ImagePlus, Loader2, MessageSquare, PencilLine } from "lucide-react";
+import { prepareImage } from "@/components/publishing/shared";
+import { thumbOf } from "@/components/library/picture-library";
 import { ReviewBadge } from "@/components/publishing/shared";
 import { approvableIds, lastSubmitted, latestBatch } from "@/lib/review-focus";
 import { GateScreen, ViewerBar, gateOf, type GateState, type Viewer } from "@/components/review/review-gate";
@@ -19,7 +21,7 @@ type Item = {
   deliveries: { platform: string; status: string; postUrl: string | null; postedAt: string | null }[];
   media: { id: string; key: string; position: number; width: number | null; height: number | null }[];
   /** v0.27.0: pictures the client chooses from (one becomes the post's picture). */
-  pictureChoices?: { id: string; width: number | null; height: number | null; url: string }[];
+  pictureChoices?: { id: string; width: number | null; height: number | null; url: string; label?: string | null }[];
 };
 type Data = { client: string; logoUrl: string | null; agency: string; approvalName?: string | null; items: Item[]; viewer?: Viewer | null; hasLibrary?: boolean };
 
@@ -184,6 +186,25 @@ function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; toke
     setBusy(false);
   }
 
+  // v0.37.0: the client uploads their own new picture for the post (kept in their library).
+  async function uploadPicture(file: File | undefined) {
+    if (!file) return;
+    setBusy(true); setMsg("Uploading your picture…");
+    try {
+      const p = await prepareImage(file);
+      const thumbB64 = await thumbOf(p.preview).catch(() => "");
+      const r = await fetch(`/api/review/${token}/picture/${i.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataB64: p.dataB64, mime: p.mime, thumbB64, width: p.width, height: p.height, name: file.name }),
+      });
+      const j = await r.json();
+      if (!j?.success) throw new Error(j?.error || "Could not upload this picture.");
+      setMsg("Your picture is now the picture of this post (and it is kept in your picture library). You can approve the post now.");
+      onDone();
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Could not upload this picture."); }
+    setBusy(false);
+  }
+
   async function send(action: "comment" | "request_changes" | "approve") {
     if (action !== "approve" && !body.trim()) { setMsg(action === "request_changes" ? "Tell us what to change." : "Write a comment first."); return; }
     setBusy(true); setMsg(null);
@@ -216,24 +237,35 @@ function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; toke
         {nets.includes("LINKEDIN") && <Preview net="LinkedIn" color="#0A66C2" text={i.text} media={i.media} compact={compact} />}
         {nets.includes("TWITTER") && (!compact || !nets.includes("LINKEDIN")) && <Preview net="X" color="#000" text={i.textX?.trim() || i.text} media={i.media} compact={compact} />}
       </div>
-      {choices.length > 0 && canAct && (actionable || i.status === "CHANGES_REQUESTED") && (
+      {canAct && (actionable || i.status === "CHANGES_REQUESTED") && (choices.length > 0 || !compact) && (
         <div className="px-4 pb-3">
-          <div className="rounded-lg border-2 border-violet-200 bg-violet-50 p-3">
-            <div className="text-sm font-semibold text-gray-900 mb-1">Choose the picture for this post</div>
-            <p className="text-[11px] text-gray-600 mb-2">Pick one of these {choices.length} — it will be published with the post. Then approve.</p>
-            <div className="grid grid-cols-3 gap-2">
-              {choices.map((c, n) => (
-                <div key={c.id} className="flex flex-col">
-                  <a href={c.url} target="_blank" rel="noreferrer">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={c.url} alt={`Picture ${n + 1}`} className="w-full aspect-[4/3] object-cover rounded border border-gray-200 bg-white" />
-                  </a>
-                  <button disabled={busy} onClick={() => choosePicture(c.id)} className="mt-1 text-xs px-2 py-1.5 rounded-lg bg-violet-700 text-white disabled:opacity-50">
-                    Choose picture {n + 1}
-                  </button>
+          <div className={`rounded-lg p-3 ${choices.length ? "border-2 border-violet-200 bg-violet-50" : "border border-gray-200 bg-gray-50"}`}>
+            {choices.length > 0 && (
+              <>
+                <div className="text-sm font-semibold text-gray-900 mb-1">Choose the picture for this post</div>
+                <p className="text-[11px] text-gray-600 mb-2">Pick one of these {choices.length} — it will be published with the post. Or upload your own picture below. Then approve.</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {choices.map((c, n) => (
+                    <div key={c.id} className="flex flex-col">
+                      <a href={c.url} target="_blank" rel="noreferrer">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={c.url} alt={`Picture ${n + 1}`} className="w-full aspect-[4/3] object-cover rounded border border-gray-200 bg-white" />
+                      </a>
+                      {c.label && <div className="mt-1 text-[10px] text-gray-600 text-center">{c.label}</div>}
+                      <button disabled={busy} onClick={() => choosePicture(c.id)} className="mt-1 text-xs px-2 py-1.5 rounded-lg bg-violet-700 text-white disabled:opacity-50">
+                        Choose picture {n + 1}
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
+            <label className={`inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer ${choices.length ? "mt-3" : ""} ${busy ? "opacity-50 pointer-events-none" : ""} text-violet-800`}>
+              <ImagePlus size={14} />
+              {choices.length ? "Upload your own picture instead" : "Prefer another picture? Upload your own"}
+              <input type="file" accept="image/jpeg,image/png,image/gif" className="hidden" disabled={busy}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void uploadPicture(f); }} />
+            </label>
           </div>
         </div>
       )}

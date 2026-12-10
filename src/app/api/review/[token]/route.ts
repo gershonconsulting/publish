@@ -87,7 +87,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
     ...i,
     approvedVerified: verified.has(i.id),
     comments: clientVisibleEvents(i.comments),
-    pictureChoices: (choices[i.id] || []).map((c) => ({ id: c.id, width: c.width, height: c.height, url: `/api/review/${token}/picture/${i.id}/${c.id}` })),
+    pictureChoices: (choices[i.id] || []).map((c) => ({ id: c.id, width: c.width, height: c.height, label: c.label || null, url: `/api/review/${token}/picture/${i.id}/${c.id}` })),
   }));
   return NextResponse.json({ success: true, data: { ...brand, approvalName: r.approval?.name || null, items: visible, viewer: viewerBlock(v), hasLibrary: link.clientIds.length === 1 } });
 }
@@ -103,6 +103,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   if (v.decision.kind !== "client") return NextResponse.json({ success: false, error: PREVIEW_ONLY }, { status: 403 });
   // v0.34.0: the name is the LinkedIn name — never what the browser typed.
   const who = v.decision.name;
+  // v0.37.0: the post's log says who validated AND how they were identified.
+  const identity = signedLine(v.who?.email ?? null);
   const b = (await req.json().catch(() => null)) as { contentId?: string; action?: string; name?: string; body?: string; ids?: unknown } | null;
   const action = b?.action as ClientAction;
   if (!["comment", "request_changes", "approve", "approve_all", "choose_picture"].includes(action) || (action !== "approve_all" && !b?.contentId)) {
@@ -128,7 +130,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
     const groups = action === "approve_all" ? [...new Set(targets.map((t) => t.clientId))] : [targets[0].clientId];
     for (const clientId of groups) {
       const groupIds = targets.filter((t) => t.clientId === clientId).map((t) => t.id);
-      const err = await clientAction(r.orgId, clientId, targets[0].id, action, who, b?.body ?? null, out, groupIds);
+      const err = await clientAction(r.orgId, clientId, targets[0].id, action, who, b?.body ?? null, out, groupIds, identity);
       if (err) errors.push(err);
       if (out.note) notes.push(out.note);
     }
@@ -136,10 +138,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
     await logAction(req, r.orgId, v.scope, v, link.label, EVENT[action], action === "approve_all" ? allowed : [b!.contentId!], logDetail(action, b?.body));
     return NextResponse.json({ success: true, revised: out.revised ?? null, note: notes.join(" ") || null });
   }
-  const err = await clientAction(r.orgId, r.clientId, b?.contentId || "", action, who, b?.body ?? null, out, ids);
+  const err = await clientAction(r.orgId, r.clientId, b?.contentId || "", action, who, b?.body ?? null, out, ids, identity);
   if (err) return NextResponse.json({ success: false, error: err }, { status: 400 });
   await logAction(req, r.orgId, v.scope, v, link.label, EVENT[action], action === "approve_all" ? (ids || []) : [b!.contentId!], logDetail(action, b?.body));
   return NextResponse.json({ success: true, revised: out.revised ?? null, note: out.note ?? null });
+}
+
+/** "Signed in with LinkedIn (arouleau@altavia.co)." */
+function signedLine(email: string | null): string {
+  return `Signed in with LinkedIn${email ? ` (${email})` : ""}.`;
 }
 
 const EVENT: Record<ClientAction, LogEvent> = {

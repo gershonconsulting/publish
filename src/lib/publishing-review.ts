@@ -13,8 +13,8 @@ import {
 } from "@/lib/publishing";
 import { PUBLISH_MAILS, PUBLISH_ORIGIN, clientSubject, plural, postsDigestHtml, pubSubject, publishLink } from "@/lib/publishing-mail";
 import { markSent } from "@/lib/mail-burst";
-import { mailIdempotencyKey, sortedIds } from "@/lib/mail-dedupe";
-import { claimAnnouncement, releaseAnnouncement } from "@/lib/monthly-once-db";
+import { claimAnnouncement, dbOnceStore, releaseAnnouncement } from "@/lib/monthly-once-db";
+import { nyMonthKey, sendOncePerDayKind } from "@/lib/client-mail-day";
 import { focusedReviewUrl } from "@/lib/review-focus";
 import { choiceCount, choicesFor, clientChoosePicture, offerOptionsToClient, previewPostsFor } from "@/lib/picture-choices";
 import { postsPreviewHtml, previewAuthor } from "@/lib/post-preview-mail";
@@ -82,17 +82,21 @@ export async function submitForReview(
     const hi = target.reviewerName ? `Hi ${esc(target.reviewerName.split(/\s+/)[0])},` : "Hello,";
     const subject = clientSubject(client?.name, v.isTeam ? null : target.reviewerName, item.scheduledAt);
     // v0.18.2: one key per post version; posts sent one by one within 10 minutes are grouped.
-    const queued = await burstSend(orgId, item.clientId, "REVIEW_ONE", target.reviewerEmail, {
+    // v0.36.2 (HELD): and at most ONE such mail per recipient + company + month + day (the review link lists every post).
+    const to1: string = target.reviewerEmail;
+    const cid1: string = item.clientId;
+    const once = await sendOncePerDayKind(dbOnceStore(orgId), { kind: "review", clientId: cid1, recipient: to1, monthKey: nyMonthKey(item.scheduledAt) }, async () => burstSend(orgId, cid1, "REVIEW_ONE", to1, {
       subject,
       subjectMany: subject,
       intro: `<p>${hi}</p>`,
-      html: `<p>A new post is ready for your review${item.version > 1 ? ` (version ${item.version})` : ""} — exactly as it will appear:</p>${await previewHtmlFor(orgId, item.clientId, client?.name, token, [item])}
+      html: `<p>A new post is ready for your review${item.version > 1 ? ` (version ${item.version})` : ""} — exactly as it will appear:</p>${await previewHtmlFor(orgId, cid1, client?.name, token, [item])}
        <p>You can comment, ask for changes, or approve it — nothing is published before you approve.</p>`,
       // v0.25.1: the link opens on this post (it was the whole company).
       cta: { href: focusedReviewUrl(reviewUrl(token), { post: item.id }), label: "Review the post" },
       audience: v.isTeam ? "internal" : "client",
-    }, [item.id, item.version]);
-    if (!queued) await releaseAnnouncement(orgId, item.id, item.version);
+    }, [item.id, item.version]));
+    if (once === "already_sent") console.warn(`[publish] PUB-101 ${client?.name} ${target.reviewerEmail}: a review mail already went today - not sent again`);
+    if (once === "failed") await releaseAnnouncement(orgId, item.id, item.version);
   }
   return null;
 }
@@ -140,7 +144,7 @@ export async function submitBatch(
       // v0.23.2: the posts' full text, not just their titles (Olivier 2026-11-23).
       // v0.33.0: each post exactly as it will look — picture included (Olivier 2026-12-01).
       const list = await previewHtmlFor(orgId, clientId, client?.name, token, items.filter((i) => sent.includes(i.id)));
-      emailed = await sendMail(
+      const onceB = await sendOncePerDayKind(dbOnceStore(orgId), { kind: "review", clientId, recipient: target.reviewerEmail, monthKey: nyMonthKey(firstPlanned) }, (dayKey) => sendMail(
         target.reviewerEmail,
         clientSubject(client?.name, v.isTeam ? null : target.reviewerName, firstPlanned ?? new Date(), [plural(sent.length, "post")]),
         `<p>${hi}</p><p><b>${esc(batch)}</b> is ready for your review — ${sent.length} post${sent.length === 1 ? "" : "s"}:</p>${list}
@@ -149,9 +153,11 @@ export async function submitBatch(
         { href: focusedReviewUrl(reviewUrl(token), { batch }), label: "Review the content" },
         "REVIEW_BATCH",
         v.isTeam ? "internal" : "client",
-        // v0.18.2: the same batch (same posts, same versions) is delivered once a day.
-        { idempotencyKey: mailIdempotencyKey(PUBLISH_MAILS.REVIEW_BATCH.no, Date.now(), [orgId, clientId, target.reviewerEmail, sortedIds(items.filter((i) => sent.includes(i.id)).map((i) => `${i.id}@${i.version}`))]) },
-      );
+        // v0.36.2 (HELD): one review mail per recipient + company + month + day (was: per exact post set).
+        { idempotencyKey: dayKey },
+      ));
+      emailed = onceB === "sent";
+      if (onceB === "already_sent") console.warn(`[publish] PUB-102 ${client?.name} ${target.reviewerEmail}: a review mail already went today - not sent again`);
       // PUB-101s that follow within 10 minutes are grouped (same client inbox).
       if (emailed) await markSent(orgId, "REVIEW_BATCH", clientId);
     }

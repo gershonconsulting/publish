@@ -54,7 +54,8 @@ export function MentionTextarea({
   const ref = useRef<HTMLTextAreaElement>(null);
   const [q, setQ] = useState<{ start: number; query: string } | null>(null);
   const [list, setList] = useState<MentionCandidate[]>([]);
-  const [search, setSearch] = useState<"ok" | "no-connection" | "skipped">("skipped");
+  const [search, setSearch] = useState<"ok" | "no-connection" | "error" | "skipped">("skipped");
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [sel, setSel] = useState(0);
   const company = useCompanyTag(clientId);
@@ -69,9 +70,10 @@ export function MentionTextarea({
       if (!live) return;
       setLoading(false);
       if (j.success) {
-        const d = j.data as { suggestions: MentionCandidate[]; linkedinSearch: "ok" | "no-connection" | "skipped" };
+        const d = j.data as { suggestions: MentionCandidate[]; linkedinSearch: "ok" | "no-connection" | "error" | "skipped"; linkedinError?: string | null };
         setList(d.suggestions);
         setSearch(d.linkedinSearch);
+        setSearchError(d.linkedinError || null);
         setSel(0);
       }
     }, 250);
@@ -159,9 +161,13 @@ export function MentionTextarea({
             <div className="px-3 py-2 text-[12px] text-gray-500">
               {q.query.length < 3
                 ? "Keep typing the page name…"
-                : search === "no-connection"
-                  ? "No known page matches. LinkedIn can't be searched without a LinkedIn connection — paste the page address (linkedin.com/company/…) after @ once a page is connected, or keep it as plain text."
-                  : "No LinkedIn page found with that name. Try the page address after @ (e.g. @linkedin.com/company/altavia)."}
+                : search === "error"
+                  ? `LinkedIn could not look this page up (${searchError || "no answer"}). Reconnect a company page on Connections, or paste the page address after @ (e.g. @linkedin.com/company/altavia).`
+                  : search === "no-connection"
+                    ? "No known page matches and no LinkedIn connection can look it up. Paste the page address after @ (e.g. @linkedin.com/company/altavia)."
+                    : /linkedin\.com\//i.test(q.query)
+                      ? "LinkedIn has no page at this address. Check the address (linkedin.com/company/…)."
+                      : "No LinkedIn page found with that name. Paste the page address after @ (e.g. @linkedin.com/company/altavia)."}
             </div>
           )}
         </div>

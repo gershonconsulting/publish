@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as m from "../src/lib/mentions-model.ts";
 import * as t from "../src/lib/company-tag.ts";
 const {
-  activeQuery, cleanMentions, mentionReport, rankCandidates, usedMentions, vanityGuesses, vanityFromUrl,
+  activeQuery, cleanMentions, mentionReport, rankCandidates, usedMentions, vanityGuesses, vanityFromUrl, pageIdFromUrl, isPageUrl,
 } = ((m as any).default ?? m) as typeof m;
 const { liCommentary, liSegments } = ((t as any).default ?? t) as typeof t;
 
@@ -67,4 +67,24 @@ test("publishing: the longest picked name becomes the LinkedIn mention", () => {
   assert.deepEqual(liSegments("Hi @Altavia North America!", ["Altavia", "Altavia North America"]), [
     { text: "Hi " }, { mention: "Altavia North America" }, { text: "!" },
   ]);
+});
+
+test("v0.36.1 — pasted page addresses: by name or by page id", () => {
+  assert.deepEqual(vanityGuesses("Altavia"), ["altavia"]);
+  assert.deepEqual(vanityGuesses("https://www.linkedin.com/company/altavia/"), ["altavia"]);
+  assert.deepEqual(vanityGuesses("linkedin.com/showcase/altavia-retail"), ["altavia-retail"]);
+  assert.equal(pageIdFromUrl("https://www.linkedin.com/company/1234567/"), "1234567");
+  assert.equal(pageIdFromUrl("linkedin.com/company/altavia"), null);
+  assert.deepEqual(vanityGuesses("linkedin.com/company/1234567"), []);
+  assert.equal(isPageUrl("linkedin.com/company/1234567"), true);
+  assert.equal(isPageUrl("Altavia"), false);
+  // The page found by id is the one offered for a pasted numeric address.
+  const found = rankCandidates("linkedin.com/company/111", [
+    { ...ALT, vanity: "altavia", source: "linkedin" },
+    { ...ALTNA, source: "linkedin" },
+  ]);
+  assert.deepEqual(found.map((c) => c.name), ["Altavia"]);
+  // A pasted vanity address offers the page LinkedIn returned for it.
+  const byName = rankCandidates("https://www.linkedin.com/company/altavia/", [{ ...ALT, vanity: "altavia", source: "linkedin" }]);
+  assert.equal(byName[0]?.urn, "urn:li:organization:111");
 });

@@ -1,12 +1,22 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-02 (v0.37.0 picture mix + client upload)
+Last updated: 2026-12-07 (v0.38.0 approvals counter)
 
-## v0.37.0 — 3 pictures per post: AI + real + client's own; client upload; validator in the post log (Olivier 2026-12-02)
-- ✅ Options = 1 AI-generated, 1 real photo (client library pictures added by the team first, else stock), 1 of the client's OWN pictures (added by the client); an empty kind is filled by the others (own → real → AI) — pickMix() in lib/picture-options.ts (3 tests). Older option caches are prepared again (mix: 1)
-- ✅ Send for review / approval links: a post with no picture and no choices gets its 3 options as the client's choices automatically (submitForReview → offerOptionsToClient); labels shown under each picture on the review page
-- ✅ Review page: "Upload your own picture" on every waiting post → POST /api/review/<token>/picture/<post>: kept in the client's library (byClient), becomes the post's picture, choices cleared; post log + Review log (picture_uploaded)
-- ✅ Post log: approvals, "Approve all" and picture choices say "Signed in with LinkedIn (<email>)" next to the LinkedIn name (name already from v0.34.0)
-- ❌ Live check with a real review link after deploy
+## v0.38.0 — "X/Y posts approved" on each approval link (Olivier 2026-12-07: "affiche 3/8 posts approuvés … sans avoir à ouvrir chaque demande")
+- ✅ Approvals list (desktop table "Approved" column + mobile cards): badge X/Y, grey 0, amber partial, green all
+- ✅ Counted from each post's CURRENT status at every load (lib/approval-links-model.ts approvalProgress): APPROVED, SCHEDULED, PUBLISHED, PARTIAL count; back to validation → stops counting; deleted posts leave both numbers. One query for all links
+- ✅ List refreshes every minute and when the tab regains focus
+- ✅ tests (approval-links 7/7), tsc clean, next build OK; no schema change
+- ✅ Live 2026-12-07 (Olivier "ship it"): merged PR #70 (publish@ef242d2), deployed social deploy/publish@b324545 — /api/ping 0.38.0 build 78
+- ❌ Not seen in the Approvals list on live yet (no signed-in Publish browser reachable)
+
+## v0.36.1 — @Altavia found nothing (Olivier 2026-12-02: "No LinkedIn page found with that name", URL after @ did not work either)
+- ✅ Cause: the page lookup used ONE LinkedIn connection (could be a personal profile or an expired token) and hid LinkedIn's refusal as "not found"; the URL fallback used the same lookup; numeric page addresses were rejected
+- ✅ Fix (lib/mentions.ts): every connection tried in turn (company-page, still valid first; personal last; max 5) until LinkedIn answers; plain vanityName call (v2 `original~` decoration dropped); numeric address → organizationsLookup by id; nothing answers → page's public HTML (name + organization id), best effort
+- ✅ Editor says what LinkedIn answered (error / no connection / no page at this address) instead of "not found"
+- ✅ tests/mentions.test.mts 8/8 (new: pasted addresses by name / by id), tsc clean
+- ❌ Check live with @Altavia once a signed-in Publish browser is reachable
+
+- ❌ 2026-12-02 branch ui/bigger-user-name, PR waiting for Olivier's OK: signed-in name in the header is now bigger/bold/dark (was 13px medium white). CSS only.
 
 ## v0.36.0 — @ mentions of company pages in the editor (Olivier 2026-12-01, LinkedIn first; PR #60 approved "All ok" 2026-12-02, merged with main as 0.36.0 because 0.33.0–0.35.0 shipped meanwhile)
 - ✅ Post editor (new post + post panel, also used by Approvals → Edit post): type @ + first letters → LinkedIn pages with logo (when LinkedIn gives it) and page address / page id; ↑↓ Enter/Tab to pick, Esc to close
@@ -254,3 +264,5 @@ Check live: GET https://publish.gershon.ai/api/ping (version + build).
 
 ## Other open items
 Full history: HANDOFF.txt and git log. Project knowledge base: claude/Publish platform — knowledge base.md.
+
+- ✅ 2026-12-07 (Olivier: "Don't create report for week-ends"): publishing-daily sends no team digest and no reviewer reminders on Saturday/Sunday (New York). Connection upkeep, LinkedIn expiry alerts and the Monday reports unchanged. ?weekend=1 overrides.

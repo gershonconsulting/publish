@@ -1,5 +1,13 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-02 (v0.36.1 @ mention lookup fix)
+Last updated: 2026-12-07 (v0.38.0 approvals counter)
+
+## v0.38.0 — "X/Y posts approved" on each approval link (Olivier 2026-12-07: "affiche 3/8 posts approuvés … sans avoir à ouvrir chaque demande")
+- ✅ Approvals list (desktop table "Approved" column + mobile cards): badge X/Y, grey 0, amber partial, green all
+- ✅ Counted from each post's CURRENT status at every load (lib/approval-links-model.ts approvalProgress): APPROVED, SCHEDULED, PUBLISHED, PARTIAL count; back to validation → stops counting; deleted posts leave both numbers. One query for all links
+- ✅ List refreshes every minute and when the tab regains focus
+- ✅ tests (approval-links 7/7), tsc clean, next build OK; no schema change
+- ✅ Live 2026-12-07 (Olivier "ship it"): merged PR #70 (publish@ef242d2), deployed social deploy/publish@b324545 — /api/ping 0.38.0 build 78
+- ❌ Not seen in the Approvals list on live yet (no signed-in Publish browser reachable)
 
 ## v0.36.1 — @Altavia found nothing (Olivier 2026-12-02: "No LinkedIn page found with that name", URL after @ did not work either)
 - ✅ Cause: the page lookup used ONE LinkedIn connection (could be a personal profile or an expired token) and hid LinkedIn's refusal as "not found"; the URL fallback used the same lookup; numeric page addresses were rejected
@@ -256,3 +264,5 @@ Check live: GET https://publish.gershon.ai/api/ping (version + build).
 
 ## Other open items
 Full history: HANDOFF.txt and git log. Project knowledge base: claude/Publish platform — knowledge base.md.
+
+- ✅ 2026-12-07 (Olivier: "Don't create report for week-ends"): publishing-daily sends no team digest and no reviewer reminders on Saturday/Sunday (New York). Connection upkeep, LinkedIn expiry alerts and the Monday reports unchanged. ?weekend=1 overrides.

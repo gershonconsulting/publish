@@ -44,3 +44,17 @@ export const SUBMITTABLE = ["DRAFT", "CHANGES_REQUESTED"] as const;
 export function idsToSubmit<T extends { id: string; status: string }>(items: T[], ids: string[]): string[] {
   return approvalScope(items, ids).filter((i) => (SUBMITTABLE as readonly string[]).includes(i.status)).map((i) => i.id);
 }
+
+/**
+ * v0.38.0 (Olivier 2026-12-07): "3/8 posts approved" on every approval link in the list.
+ * Counted from the posts' CURRENT status every time the list loads — posts already approved
+ * when the link was created count too; a post sent back to validation stops counting.
+ * Scheduled / published posts were approved first, so they still count.
+ * Deleted posts are left out of both numbers (the link no longer shows them).
+ */
+export const APPROVED_STATUSES = ["APPROVED", "SCHEDULED", "PUBLISHED", "PARTIAL"] as const;
+export function approvalProgress<T extends { id: string; status: string }>(items: T[], ids: string[]): { approved: number; total: number } {
+  const scoped = approvalScope(items, ids);
+  const approved = scoped.filter((i) => (APPROVED_STATUSES as readonly string[]).includes(i.status)).length;
+  return { approved, total: scoped.length };
+}

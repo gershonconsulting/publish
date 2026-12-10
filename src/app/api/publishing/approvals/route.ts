@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-raw";
 import { publishingCaller } from "@/lib/publishing-auth";
 import { reviewUrl } from "@/lib/publishing";
-import { APPROVAL_PREFIX, approvalInput, approvalRecord, approvalUpdate, idsToSubmit } from "@/lib/approval-links-model";
+import { APPROVAL_PREFIX, approvalInput, approvalProgress, approvalRecord, approvalUpdate, idsToSubmit } from "@/lib/approval-links-model";
 import { submitForReview } from "@/lib/publishing-review";
 import { LINKEDIN_MAX, MAX_IMAGES, getSettings, xMax } from "@/lib/publishing";
 
@@ -61,16 +61,24 @@ export async function GET(req: NextRequest) {
     where: { organizationId: c.orgId, key: { startsWith: APPROVAL_PREFIX } },
     orderBy: { createdAt: "desc" },
   });
-  const links = rows.flatMap((row) => {
+  const records = rows.flatMap((row) => {
     let value;
     try { value = JSON.parse(row.value); } catch { return []; }
     const record = approvalRecord.safeParse(value);
     if (!record.success) return [];
     const a = record.data;
     if (sp.get("clientId") && a.clientId !== sp.get("clientId")) return [];
-    return [{ token: row.key.slice(APPROVAL_PREFIX.length), name: a.name, clientId: a.clientId,
-      scopeName: a.scopeName, createdAt: a.createdAt, updatedAt: a.updatedAt || null, count: a.ids.length,
-      url: reviewUrl(row.key.slice(APPROVAL_PREFIX.length)) }];
+    return [{ token: row.key.slice(APPROVAL_PREFIX.length), a }];
+  });
+  // v0.38.0: "X/Y posts approved" from the posts' current status — one query for every link.
+  const allIds = [...new Set(records.flatMap((r) => r.a.ids))];
+  const statuses = allIds.length
+    ? await prisma.contentItem.findMany({ where: { organizationId: c.orgId, id: { in: allIds } }, select: { id: true, status: true } })
+    : [];
+  const links = records.map(({ token, a }) => {
+    const progress = approvalProgress(statuses, a.ids);
+    return { token, name: a.name, clientId: a.clientId, scopeName: a.scopeName, createdAt: a.createdAt,
+      updatedAt: a.updatedAt || null, count: progress.total, approved: progress.approved, url: reviewUrl(token) };
   });
   return NextResponse.json({ success: true, data: { links, canWrite: c.canWrite } });
 }

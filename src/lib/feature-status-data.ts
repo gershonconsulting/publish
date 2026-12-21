@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "client-ended", title: "No content for companies we stopped working with — \"We stopped working with them\" on the client dashboard, synced from the client registry", version: "0.40.0", state: "validation", since: "2026-12-21",
+    note: "Olivier 2026-12-21. Autopilot, Fill the gap, new posts, review emails, approval links and scheduling stop; posts scheduled for later go back to Approved; reminders and reports leave them out; undo with \"Working with them again\"" },
   { id: "approval-counter", title: "Approvals list — \"X/Y posts approved\" on every link, from the posts' current status", version: "0.38.0", state: "validation", since: "2026-12-07",
     note: "Olivier 2026-12-07. Already-approved posts count; a post sent back to validation stops counting; scheduled/published count as approved; refreshes every minute and when the tab comes back" },
   { id: "page-mentions", title: "@ mentions of company pages in the post editor (LinkedIn) — suggestions, saved with the post, real clickable tag when published", version: "0.36.1", state: "validation", since: "2026-12-02",

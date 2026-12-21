@@ -34,6 +34,7 @@
 import { skipDaysOf } from "@/lib/skip-days";
 import { autoSchedules, shouldRelease } from "@/lib/auto-schedule";
 import prisma from "@/lib/db-raw";
+import { endedRefusal, notEnded } from "@/lib/client-ended";
 import { getAIBinding, getAISettings, runChat } from "@/lib/content/provider";
 import { objectivesFor, saveObjectives } from "@/lib/campaigns/objectives";
 import {
@@ -124,7 +125,8 @@ export const AUTOPILOT_TYPES: ("INTERNAL" | "CAMPAIGN")[] = ["INTERNAL", "CAMPAI
 export async function autopilotClients(orgId: string, s?: AutopilotSettings) {
   const st = s || (await getAutopilotSettings(orgId));
   const all = await prisma.client.findMany({
-    where: { organizationId: orgId, clientType: { in: AUTOPILOT_TYPES }, archivedAt: null, status: { not: "ARCHIVED" } },
+    // v0.40.0: never a company we stopped working with, even when it was picked.
+    where: { organizationId: orgId, clientType: { in: AUTOPILOT_TYPES }, archivedAt: null, status: { not: "ARCHIVED" }, ...(await notEnded(orgId)) },
     select: { id: true, name: true, industry: true, website: true, notes: true, clientType: true },
     orderBy: { name: "asc" },
   });
@@ -908,7 +910,7 @@ export async function status(orgId: string, now = new Date()) {
   const enabled = await isEnabled(orgId, s);
   const clients = await autopilotClients(orgId, s);
   const all = await prisma.client.findMany({
-    where: { organizationId: orgId, clientType: { in: AUTOPILOT_TYPES }, archivedAt: null, status: { not: "ARCHIVED" } },
+    where: { organizationId: orgId, clientType: { in: AUTOPILOT_TYPES }, archivedAt: null, status: { not: "ARCHIVED" }, ...(await notEnded(orgId)) },
     select: { id: true, name: true, clientType: true },
     orderBy: { name: "asc" },
   });
@@ -961,6 +963,8 @@ export async function fillGaps(orgId: string, clientId: string, days: string[], 
     select: { id: true, name: true, industry: true, website: true, notes: true },
   });
   if (!c) return { ...out, errors: ["This company is not a CAMPAIGN or INTERNAL company of this workspace."] };
+  const ended = await endedRefusal(orgId, clientId);
+  if (ended) return { ...out, errors: [ended] };
 
   // One fill at a time per company (two tabs must not write the same day twice).
   const lock = FILL_LOCK + clientId;

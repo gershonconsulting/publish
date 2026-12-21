@@ -10,6 +10,7 @@ export const runtime = "edge";
  *        approve=true approves it internally (no client review).
  */
 import { NextRequest, NextResponse } from "next/server";
+import { endedRefusal } from "@/lib/client-ended";
 import { isOnline, listBrowsers, targetStatus } from "@/lib/publish-browsers";
 import { directStatus } from "@/lib/linked-publish";
 import prisma from "@/lib/db-raw";
@@ -111,6 +112,8 @@ export async function POST(req: NextRequest) {
     if (!b?.clientId) return NextResponse.json({ success: false, error: "Pick a campaign or internal company first." }, { status: 400 });
     const cl = await prisma.client.findFirst({ where: { id: b.clientId, organizationId: c.orgId, ...PUBLISHING_CLIENT_WHERE }, select: { id: true } });
     if (!cl) return NextResponse.json({ success: false, error: "Publishing is only for campaign and internal companies." }, { status: 400 });
+    const ended = await endedRefusal(c.orgId, cl.id); // v0.40.0
+    if (ended) return NextResponse.json({ success: false, error: ended, ended: true }, { status: 409 });
     const clientId: string = cl.id;
     const draft = { text, textX: (b?.textX || "").trim() || null, platforms: platforms.join(",") };
     const problems = textProblems(draft, await getSettings(c.orgId), 0);

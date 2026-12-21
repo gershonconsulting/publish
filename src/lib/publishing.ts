@@ -33,6 +33,7 @@ import { markAlerted, newFailures, type AlertStore, type FailedPost } from "@/li
 import { digestDue, digestHtml, digestIdempotencyKey, digestSubject, lastDigestDay, saveDigestDay, type DigestEntry, type DigestKind } from "@/lib/sweep-digest";
 import type { ClientType } from "@prisma/client";
 import prisma from "@/lib/db-raw";
+import { endedKey, parseEnded } from "@/lib/client-ended-model";
 import { siteUrl } from "@/lib/site";
 import { parseLinkedInOrg, withLinkedInTag, withXTag, type CompanyTag } from "@/lib/company-tag";
 import { toWorkday, isWeekendInstant } from "@/lib/work-days";
@@ -629,6 +630,11 @@ export async function scheduleItem(orgId: string, itemId: string, when: Date): P
   if (!item) return ["Content not found."];
   if (!item.approvedAt || !["APPROVED", "SCHEDULED", "FAILED", "PARTIAL"].includes(item.status)) {
     return ["Only approved content can be scheduled."];
+  }
+  // v0.40.0: a company we stopped working with gets nothing new on its calendar.
+  if (item.clientId) {
+    const ended = await prisma.orgSetting.findUnique({ where: { organizationId_key: { organizationId: orgId, key: endedKey(item.clientId) } } });
+    if (parseEnded(ended?.value)) return ["We stopped working with this company, so Publish puts nothing on its calendar. Press \"Working with them again\" on its dashboard to change that."];
   }
   const settings = await getSettings(orgId);
   const media = await prisma.contentMedia.findMany({ where: { contentId: item.id }, select: MEDIA_SELECT, orderBy: { position: "asc" } });

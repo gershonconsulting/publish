@@ -1,5 +1,13 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-07 (v0.38.0 approvals counter)
+Last updated: 2026-12-21 (v0.40.0 no content for former clients)
+
+
+## v0.40.0 — no content for companies we stopped working with (Olivier 2026-12-21: "We can stop creating content for the companies we stop working for")
+- ✅ Client dashboard → "We stopped working with <company>" (reason optional) / "Working with them again". Stored in org_settings client_ended:<clientId> — NOT Client.status, so Social (shared table, still watches e.g. Urban Factory) is untouched. lib/client-ended(-model).ts
+- ✅ Ended = no Autopilot month, no Fill the gap, no new post, no submit / review-batch email, no approval link, nothing scheduled (scheduleItem refuses); posts scheduled for later go back to Approved with a note (nothing deleted). No inventory warning, reviewer reminder, PUB-215 connection line or PUB-213 expiry for them. All clients views leave them out; menu shows them under "Former clients"; their own dashboard still opens
+- ✅ POST /api/matrix-stats/client-ended {secret, clients:[{company,status,emails,end_date,client_no}], dry} — client registry (task project) former/ended → ended "by Client registry"; active undoes only what the registry ended. Same secret as /api/matrix-stats
+- ✅ tests 250/250 (client-ended 6 new), tsc clean, next build OK; no schema change
+- ❌ Merge + deploy (Olivier's "ship it"), then run the registry sync once (registry 2026-12-21: ended Enzymicals AG, Urban Factory; former APM Music, Ducrocq, Milvue, Narratio AI, EdFlex, Global Snus, Manoeuvre Group) and schedule it daily
 
 ## v0.38.0 — "X/Y posts approved" on each approval link (Olivier 2026-12-07: "affiche 3/8 posts approuvés … sans avoir à ouvrir chaque demande")
 - ✅ Approvals list (desktop table "Approved" column + mobile cards): badge X/Y, grey 0, amber partial, green all

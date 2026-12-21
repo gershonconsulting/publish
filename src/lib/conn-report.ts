@@ -6,6 +6,7 @@
  * Logic in conn-report-model.ts (pure, tested). No schema change.
  */
 import prisma from "@/lib/db-raw";
+import { notEnded } from "@/lib/client-ended";
 import { PUBLISHING_CLIENT_WHERE, esc, getTarget, sendMail } from "@/lib/publishing";
 import { getLinked } from "@/lib/linked-accounts";
 import { syncConnLog } from "@/lib/conn-log";
@@ -20,7 +21,7 @@ const STAMP = "conn_report_week";
 export async function buildConnReport(orgId: string, now = Date.now()): Promise<{ rows: ConnReportRow[]; label: string }> {
   const { since, label } = weekRange(now);
   const clients = await prisma.client.findMany({
-    where: { organizationId: orgId, archivedAt: null, status: { not: "ARCHIVED" }, ...PUBLISHING_CLIENT_WHERE },
+    where: { organizationId: orgId, archivedAt: null, status: { not: "ARCHIVED" }, ...PUBLISHING_CLIENT_WHERE, ...(await notEnded(orgId)) },
     select: { id: true, name: true },
     orderBy: { name: "asc" },
   });

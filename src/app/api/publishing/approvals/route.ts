@@ -1,5 +1,6 @@
 export const runtime = "edge";
 import { NextRequest, NextResponse } from "next/server";
+import { endedMap, endedMessage } from "@/lib/client-ended";
 import prisma from "@/lib/db-raw";
 import { publishingCaller } from "@/lib/publishing-auth";
 import { reviewUrl } from "@/lib/publishing";
@@ -92,13 +93,20 @@ export async function POST(req: NextRequest) {
   const [items, client, org] = await Promise.all([
     prisma.contentItem.findMany({
       where: { organizationId: c.orgId, ...(b.clientId ? { clientId: b.clientId } : {}), id: { in: b.ids } },
-      select: { id: true },
+      select: { id: true, clientId: true },
     }),
     b.clientId ? prisma.client.findFirst({ where: { id: b.clientId, organizationId: c.orgId }, select: { name: true } }) : null,
     prisma.organization.findUnique({ where: { id: c.orgId }, select: { name: true } }),
   ]);
   if (items.length !== b.ids.length || (b.clientId && !client)) {
     return NextResponse.json({ success: false, error: "Some selected posts are no longer available in this scope. Refresh and try again." }, { status: 400 });
+  }
+  // v0.40.0: no approval request for a company we stopped working with.
+  const ended = await endedMap(c.orgId);
+  const stopped = [...new Set(items.map((i) => i.clientId).filter((id): id is string => !!id && ended.has(id)))];
+  if (stopped.length) {
+    const cl = await prisma.client.findFirst({ where: { id: stopped[0], organizationId: c.orgId }, select: { name: true } });
+    return NextResponse.json({ success: false, error: endedMessage(cl?.name || "this company", ended.get(stopped[0])!), ended: true }, { status: 409 });
   }
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   const token = "ga_" + Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join("");

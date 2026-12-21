@@ -2,7 +2,7 @@ export const runtime = "edge";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-raw";
 import { publishingCaller } from "@/lib/publishing-auth";
-import { reviewUrl } from "@/lib/publishing";
+import { reviewUrl, getSettings, xMax, LINKEDIN_MAX, MAX_IMAGES } from "@/lib/publishing";
 import { APPROVAL_PREFIX, approvalInput, approvalRecord } from "@/lib/approval-links-model";
 
 export async function GET(req: NextRequest) {
@@ -11,17 +11,29 @@ export async function GET(req: NextRequest) {
   const sp = new URL(req.url).searchParams;
   if (sp.get("select") === "1") {
     const clientId = sp.get("clientId");
+    const token = sp.get("token");
+    let approval;
+    if (token) {
+      const row = await prisma.orgSetting.findFirst({ where: { organizationId: c.orgId, key: APPROVAL_PREFIX + token } });
+      let value;
+      try { value = JSON.parse(row?.value || "null"); } catch { value = null; }
+      const parsed = approvalRecord.safeParse(value);
+      if (!parsed.success) return NextResponse.json({ success: false, error: "Approval link not found." }, { status: 404 });
+      approval = parsed.data;
+    }
     // No status/date/take restriction: even old published posts are selectable.
     const [items, clients, org] = await Promise.all([
       prisma.contentItem.findMany({
-        where: { organizationId: c.orgId, ...(clientId ? { clientId } : {}) },
+        where: { organizationId: c.orgId, ...(approval ? { id: { in: approval.ids }, ...(approval.clientId ? { clientId: approval.clientId } : {}) } : clientId ? { clientId } : {}) },
         select: { id: true, title: true, text: true, status: true, clientId: true, createdAt: true },
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       }),
-      prisma.client.findMany({ where: { organizationId: c.orgId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      prisma.client.findMany({ where: { organizationId: c.orgId }, select: { id: true, name: true, clientType: true }, orderBy: { name: "asc" } }),
       prisma.organization.findUnique({ where: { id: c.orgId }, select: { name: true } }),
     ]);
-    return NextResponse.json({ success: true, data: { items, clients, workspace: org?.name || "Workspace" } });
+    const settings = token ? await getSettings(c.orgId) : null;
+    return NextResponse.json({ success: true, data: { items, clients, workspace: org?.name || "Workspace",
+      limits: settings ? { x: xMax(settings), linkedin: LINKEDIN_MAX, images: MAX_IMAGES, requireImage: settings.requireImage } : null } });
   }
   const rows = await prisma.orgSetting.findMany({
     where: { organizationId: c.orgId, key: { startsWith: APPROVAL_PREFIX } },

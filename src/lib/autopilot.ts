@@ -614,47 +614,6 @@ async function autoApprove(orgId: string, s: AutopilotSettings): Promise<number>
   return due.length;
 }
 
-/** "Ask for changes" → AI rewrites from the comment and sends it back for review. */
-async function revise(orgId: string, s: AutopilotSettings, budget: number): Promise<number> {
-  const items = await prisma.contentItem.findMany({
-    where: { organizationId: orgId, createdBy: AUTOPILOT, status: "CHANGES_REQUESTED" },
-    include: { comments: { where: { kind: "changes_requested" }, orderBy: { createdAt: "desc" }, take: 1 } },
-    take: budget,
-  });
-  if (!items.length) return 0;
-  const xLimit = xMax(await getSettings(orgId));
-  const ai = { ...(await getAISettings()), model: TEXT_MODEL_HINT };
-  let n = 0;
-  for (const it of items) {
-    const ask = it.comments[0]?.body || "Improve it.";
-    const client = it.clientId ? await prisma.client.findFirst({ where: { id: it.clientId }, select: { name: true, industry: true } }) : null;
-    const about = client ? aboutOf(client.name, client.industry) : null;
-    try {
-      const out = await runChat(
-        ai,
-        `You revise a LinkedIn post of ${client?.name || "the company"}${about ? ` (${about})` : ""} following the reviewer's request exactly. US English. Keep 500-1,300 characters, never invent numbers, names or results. Also give the X version (max ${Math.min(xLimit, 270)} characters, no links or web addresses). Answer ONLY with JSON: {"linkedin": string, "x": string, "image": string|null} — "image" only when the reviewer asks for a different picture: a photo description with no text in it.`,
-        `REVIEWER'S REQUEST:\n${ask}\n\nCURRENT POST:\n${it.text}`,
-        2000,
-      );
-      const a = out.text.indexOf("{"), b = out.text.lastIndexOf("}");
-      const j = JSON.parse(out.text.slice(a, b + 1)) as { linkedin?: string; x?: string; image?: string | null };
-      if (!j.linkedin || j.linkedin.trim().length < 80) continue;
-      const { text, textX } = finalTexts({ title: it.title || "", linkedin: j.linkedin, x: clean(j.x || ""), image: "" }, xLimit);
-      await prisma.contentItem.update({ where: { id: it.id }, data: { text, textX, version: it.version + 1, status: "DRAFT" } });
-      await addEvent(orgId, it.id, it.version + 1, "edited", "team", AUTOPILOT, `Rewritten by Autopilot from your comment: “${ask.slice(0, 300)}”`);
-      if (j.image && /picture|image|photo|visual/i.test(ask)) await attachPicture(orgId, it.id, j.image);
-      const err = await submitForReview(orgId, it.id, AUTOPILOT, { notify: false, batch: null });
-      if (!err) n++;
-    } catch {
-      /* try again next run */
-    }
-  }
-  if (n) {
-    await alertTeam(orgId, `Autopilot rewrote ${n} post${n === 1 ? "" : "s"} from your comments`, `<p>${n} post${n === 1 ? " is" : "s are"} back for your review. Unanswered, ${n === 1 ? "it is" : "they are"} approved automatically in ${s.autoApproveHours} hours.</p>`, "AUTOPILOT_REWROTE", { href: publishLink("/publishing"), label: "Review them in Publish" });
-  }
-  return n;
-}
-
 /** Approved Autopilot posts go on the calendar on their own day. */
 async function scheduleApproved(orgId: string, s: AutopilotSettings): Promise<{ scheduled: number; problems: string[] }> {
   const items = await prisma.contentItem.findMany({
@@ -829,7 +788,7 @@ async function runStepLocked(orgId: string, budget: number, now: Date): Promise<
   const sch = await scheduleApproved(orgId, s);
   base.scheduled = sch.scheduled;
   base.problems = sch.problems;
-  base.revised = await revise(orgId, s, 1);
+  // Client feedback is handled manually by the team.
 
   const g = await generate(orgId, s, w, budget);
   base.written = g.written;

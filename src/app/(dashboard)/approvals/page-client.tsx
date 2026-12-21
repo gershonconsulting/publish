@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, ExternalLink, Plus } from "lucide-react";
+import { Copy, ExternalLink, Plus, Pencil } from "lucide-react";
 import { useSelectedClient } from "@/lib/selected-client";
+import { ItemPanel } from "@/components/publishing/item-panel";
+import type { ClientLite } from "@/components/publishing/shared";
 
 type Approval = { token: string; name: string; clientId: string | null; scopeName: string; createdAt: string; count: number; url: string };
 type Item = { id: string; title: string | null; text: string; status: string; clientId: string | null; createdAt: string };
@@ -28,6 +30,7 @@ export function ApprovalsClient() {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState("");
   const [revision, setRevision] = useState(0);
+  const [editing, setEditing] = useState<Approval | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -45,6 +48,7 @@ export function ApprovalsClient() {
       {canWrite && !creating && <button className={button} onClick={() => { setCreating(true); setCreated(""); }}><Plus size={16} />Create approval link</button>}
     </div>
     {creating && <CreateApproval key={clientId} initialClient={clientId} onCancel={() => setCreating(false)} onCreated={(url) => { setCreated(url); setCreating(false); setRevision((v) => v + 1); }} />}
+    {editing && canWrite && <ApprovalContents key={editing.token} approval={editing} onClose={() => setEditing(null)} />}
     {created && <div role="status" className="p-4 rounded-lg border border-emerald-200 bg-emerald-50 space-y-2">
       <p className="text-sm text-emerald-900">Approval link created. Share it with your client.</p>
       <LinkActions url={created} />
@@ -56,6 +60,7 @@ export function ApprovalsClient() {
         <p className="text-sm text-gray-600">{a.scopeName} · {a.count} post{a.count === 1 ? "" : "s"}</p>
         <p className="text-xs text-gray-500">Created {new Date(a.createdAt).toLocaleString()}</p>
         <LinkActions url={a.url} />
+        {canWrite && <button className={button} onClick={() => setEditing(a)}><Pencil size={14} />Edit contents</button>}
       </article>)}</div>
       <div className="hidden md:block overflow-x-auto border rounded-lg bg-white">
       <table className="w-full text-left text-sm">
@@ -63,11 +68,37 @@ export function ApprovalsClient() {
         <tbody>{links.map((a) => <tr key={a.token} className="border-t align-top">
           <td className="p-3 font-medium text-gray-900">{a.name}</td><td className="p-3">{a.scopeName}</td>
           <td className="p-3 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}</td><td className="p-3">{a.count}</td>
-          <td className="p-3"><LinkActions url={a.url} /></td>
+          <td className="p-3 space-y-2"><LinkActions url={a.url} />{canWrite && <button className={button} onClick={() => setEditing(a)}><Pencil size={14} />Edit contents</button>}</td>
         </tr>)}</tbody>
       </table>
     </div></> : <p className="text-sm text-gray-500 border border-dashed rounded-lg p-6 text-center">No approval links yet{clientId ? " for this client" : ""}.</p>)}
   </main>;
+}
+
+function ApprovalContents({ approval, onClose }: { approval: Approval; onClose: () => void }) {
+  const [data, setData] = useState<{ items: Item[]; clients: ClientLite[]; limits: { x: number; linkedin: number; images: number; requireImage: boolean } } | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    read(`/api/publishing/approvals?select=1&token=${encodeURIComponent(approval.token)}`)
+      .then((d) => { if (active) setData(d); })
+      .catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [approval.token, revision]);
+  return <section className="rounded-lg border bg-white p-5 space-y-3">
+    <div className="flex justify-between gap-3"><h3 className="font-semibold">{approval.name} — contents</h3><button className={button} onClick={onClose}>Close</button></div>
+    <p className="text-sm text-gray-500">Edit a post, then send the updated version for review. The shared link shows your saved changes.</p>
+    {error && <p role="alert" className="text-sm text-red-700">{error} <button className="underline" onClick={() => setRevision((v) => v + 1)}>Retry</button></p>}
+    {!data && !error && <p className="text-sm text-gray-500">Loading content…</p>}
+    {data && <div className="divide-y">{data.items.length ? data.items.map((i) => <div key={i.id} className="flex items-center gap-3 py-3">
+      <div className="min-w-0 flex-1"><p className="font-medium text-sm">{i.title || i.text.slice(0, 90) || "Untitled post"}</p><p className="text-xs text-gray-500">{statusLabel(i.status)}</p></div>
+      <button className={button} onClick={() => setOpenId(i.id)}><Pencil size={14} />Open editor</button>
+    </div>) : <p className="text-sm text-gray-500">No posts remain in this approval link.</p>}</div>}
+    {openId && data && <ItemPanel key={openId} id={openId} clients={data.clients} limits={data.limits} canWrite onClose={() => setOpenId(null)} onChanged={() => setRevision((v) => v + 1)} />}
+  </section>;
 }
 
 function LinkActions({ url }: { url: string }) {

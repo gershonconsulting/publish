@@ -73,7 +73,7 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
   (Module as any)._load = function (id: string, ...args: any[]) {
     if (id === "@/lib/db-raw") return { __esModule: true, default: db };
     if (id === "@/lib/publishing-auth") return { publishingCaller: async (write: boolean) => write && readOnly ? NextResponse.json({ success: false }, { status: 403 }) : { orgId: "org", name: "Team", canWrite: !readOnly } };
-    if (id === "@/lib/publishing") return { reviewUrl: (t: string) => `https://publish.gershon.ai/review/${t}`, resolveReviewToken: (t: string) => resolve(t) };
+    if (id === "@/lib/publishing") return { reviewUrl: (t: string) => `https://publish.gershon.ai/review/${t}`, resolveReviewToken: (t: string) => resolve(t), getSettings: async () => ({ requireImage: true }), xMax: () => 280, LINKEDIN_MAX: 3000, MAX_IMAGES: 1 };
     if (id === "@/lib/publishing-review") return { clientAction: async (...args: any[]) => { calls.push(args); return null; } };
     if (id === "@/lib/picture-choices") return { choicesFor: async () => ({}), getChoices: async () => [] };
     return loader.call(this, id, ...args);
@@ -103,6 +103,10 @@ test("API creation, history and token access keep an exact tenant-scoped selecti
     assert.equal(history.data.links[0].scopeName, "Amphasys");
     const selector = await (await management.GET(request("/api/publishing/approvals?select=1&clientId=c"))).json();
     assert.equal(selector.data.items.length, 4, "selector includes every status");
+    const editor = await (await management.GET(request(`/api/publishing/approvals?select=1&token=${created.token}&clientId=other`))).json();
+    assert.deepEqual(editor.data.items.map((i: any) => i.id), input.ids, "editor stays scoped to the approval even with another client query");
+    assert.equal(editor.data.limits.linkedin, 3000);
+    assert.equal((await management.GET(request("/api/publishing/approvals?select=1&token=missing"))).status, 404);
     assert.equal((await management.POST(request("/api/publishing/approvals", { ...input, ids: ["foreign"] }))).status, 400);
     assert.equal((await review.POST(request("/api/review/x", { action: "approve", contentId: "other" }), ctx)).status, 404);
     posts[1].status = "IN_REVIEW";

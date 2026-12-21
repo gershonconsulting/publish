@@ -193,10 +193,8 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
       const j = await r.json();
       if (!j?.success) throw new Error(j?.error || "Could not send.");
       setBody("");
-      const rv = j.revised as { revised: boolean; version?: number } | null;
       setMsg(
         action === "approve" ? "Approved — thank you."
-          : rv?.revised ? `Done — version ${rv.version} is above, written from your comment. Approve it or comment again.`
           : action === "request_changes" ? "Sent — the copywriter will revise it." : "Comment sent.",
       );
       onDone();
@@ -275,7 +273,7 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
               <label htmlFor={`c-${i.id}`} className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-1">
                 <MessageSquare size={14} /> Your comments on this post
               </label>
-              <p className="text-[11px] text-gray-500 mb-2">Write what you would like changed — a new version is written from it. Or approve the post as it is.</p>
+              <p className="text-[11px] text-gray-500 mb-2">Share your feedback — our team will review it and make the changes. Or approve the post as it is.</p>
               <textarea id={`c-${i.id}`} value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Type your comment here…" className="w-full text-sm border border-gray-300 rounded-lg p-2 bg-white" />
               <div className="flex flex-wrap items-center gap-2 mt-2">
                 {actionable && (
@@ -291,7 +289,7 @@ function Post({ i, token, name, onDone, actionable, compact }: { i: Item; token:
                 <button disabled={busy} onClick={() => send("comment")} className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg disabled:opacity-50">
                   <MessageSquare size={14} /> Comment only
                 </button>
-                {busy && <span className="inline-flex items-center gap-1 text-xs text-gray-500"><Loader2 size={14} className="animate-spin text-gray-400" /> {body.trim() ? "Writing the new version…" : ""}</span>}
+                {busy && <span className="inline-flex items-center gap-1 text-xs text-gray-500"><Loader2 size={14} className="animate-spin text-gray-400" /> Sending…</span>}
                 {msg && <span className="text-xs text-gray-600">{msg}</span>}
               </div>
             </>

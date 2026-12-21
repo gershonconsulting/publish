@@ -6,8 +6,7 @@ export const runtime = "edge";
  *
  * GET  → { client, items: posts waiting for review + recent history, with threads }
  * POST { contentId, action: "comment" | "request_changes" | "approve", name?, body? }
- *      → comment / request_changes also write a new version of the post from
- *        the text (v4.55.0); the answer carries { revised }.
+ *      → feedback is recorded and sent to the team for manual revision.
  */
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-raw";

@@ -15,7 +15,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export type MenuClient = { id: string; name: string; clientType: string; logoUrl: string | null; status?: string };
+export type MenuClient = { id: string; name: string; clientType: string; logoUrl: string | null; status?: string; ended?: boolean };
 
 type Ctx = {
   clientId: string;
@@ -65,13 +65,17 @@ export function SelectedClientProvider({ children }: { children: React.ReactNode
 
   const load = useCallback(async () => {
     try {
+      // v0.40.0: which companies we stopped working with (best effort — the menu works without it).
+      const endedReq = fetch("/api/publishing/client-ended", { cache: "no-store" }).then((x) => x.json()).catch(() => null);
       const r = await fetch("/api/clients?light=1", { cache: "no-store" });
       const j = await r.json();
+      const ej = await endedReq;
+      const ended = new Set<string>(Array.isArray(ej?.data?.ended) ? ej.data.ended.map((e: { clientId: string }) => e.clientId) : []);
       const rows = Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : null;
       if (!rows) throw new Error(j?.error || "Could not load the clients.");
       setClients(
         (rows as MenuClient[])
-          .map((c) => ({ id: c.id, name: c.name, clientType: c.clientType, logoUrl: c.logoUrl ?? null, status: c.status }))
+          .map((c) => ({ id: c.id, name: c.name, clientType: c.clientType, logoUrl: c.logoUrl ?? null, status: c.status, ended: ended.has(c.id) }))
           .sort((a, b) => a.name.localeCompare(b.name)),
       );
       setError(null);

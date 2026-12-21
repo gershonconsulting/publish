@@ -21,6 +21,7 @@
  * /api/cron/publishing-daily every morning; the board shows the same live.
  */
 import prisma from "@/lib/db-raw";
+import { endedIds, notEnded } from "@/lib/client-ended";
 import { objectivesFor } from "@/lib/campaigns/objectives";
 import { alertTeam, orgAlertStore, esc, getTarget, quote, reviewToken, reviewUrl, sendMail, PUBLISHING_CLIENT_WHERE } from "@/lib/publishing";
 import { clientSubject, nyShort, plural, pubSubject, publishLink, warn } from "@/lib/publishing-mail";
@@ -70,6 +71,7 @@ export async function inventory(orgId: string, now = Date.now()): Promise<Invent
       archivedAt: null,
       status: { not: "ARCHIVED" },
       ...PUBLISHING_CLIENT_WHERE,
+      ...(await notEnded(orgId)), // v0.40.0: no warnings about companies we stopped working with
     },
     select: { id: true, name: true, clientType: true },
     orderBy: { name: "asc" },
@@ -132,7 +134,9 @@ export async function remindReviewers(orgId: string, now = Date.now()): Promise<
     orderBy: { submittedAt: "asc" },
   });
   const byClient = new Map<string, typeof waiting>();
+  const ended = await endedIds(orgId); // v0.40.0: no reminder to a company we stopped working with
   for (const w of waiting) {
+    if (ended.has(w.clientId!)) continue;
     if (now - (w.submittedAt ?? w.updatedAt).getTime() < REVIEW_REMIND_AFTER_DAYS * DAY) continue;
     if (!byClient.has(w.clientId!)) byClient.set(w.clientId!, []);
     byClient.get(w.clientId!)!.push(w);

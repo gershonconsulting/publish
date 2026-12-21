@@ -14,6 +14,7 @@
  * company's LinkedIn destination when that destination is a /in/ profile.
  */
 import prisma from "@/lib/db-raw";
+import { notEnded } from "@/lib/client-ended";
 import { SITE, PUBLISHING_CLIENT_WHERE, alertTeam, esc, getTarget } from "@/lib/publishing";
 import { pubSubject, warn } from "@/lib/publishing-mail";
 import { getLinked } from "@/lib/linked-accounts";
@@ -61,7 +62,7 @@ export async function resolveLiConnect(token: string): Promise<{ orgId: string; 
  */
 export async function remindLiExpiring(orgId: string, now = Date.now()): Promise<{ clientId: string; state: string }[]> {
   const clients = await prisma.client.findMany({
-    where: { organizationId: orgId, archivedAt: null, status: { not: "ARCHIVED" }, ...PUBLISHING_CLIENT_WHERE },
+    where: { organizationId: orgId, archivedAt: null, status: { not: "ARCHIVED" }, ...PUBLISHING_CLIENT_WHERE, ...(await notEnded(orgId)) },
     select: { id: true, name: true },
   });
   const out: { clientId: string; state: string }[] = [];

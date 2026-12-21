@@ -17,6 +17,7 @@
  * Scope: CAMPAIGN + INTERNAL companies only (PRODUCT_CLIENT_TYPES).
  */
 import prisma from "@/lib/db-raw";
+import { notEnded } from "@/lib/client-ended";
 import { PRODUCT_CLIENT_TYPES } from "@/lib/product";
 import { readObjectives, DEFAULT_PER_WEEK } from "@/lib/campaigns/objectives";
 import { destinationsOf, getPublisherState, getRoute, getTarget, liveStatus, validatorOf, NET_LABEL, type Net } from "@/lib/publishing";
@@ -50,7 +51,9 @@ export async function publishCompanies(orgId: string, clientId?: string | null):
       archivedAt: null,
       status: { not: "ARCHIVED" },
       clientType: { in: [...PRODUCT_CLIENT_TYPES] },
-      ...(clientId ? { id: clientId } : {}),
+      // v0.40.0: All clients views leave out the companies we stopped working with;
+      // a company's own dashboard still opens (history, "Working with them again").
+      ...(clientId ? { id: clientId } : await notEnded(orgId)),
     },
     select: { id: true, name: true, clientType: true, timezone: true },
     orderBy: [{ clientType: "asc" }, { name: "asc" }],

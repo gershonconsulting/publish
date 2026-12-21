@@ -27,6 +27,7 @@ import {
   MEDIA_SELECT, addEvent, getSettings, parsePlatforms, reviewToken, reviewUrl, rollUp, scheduleItem, textProblems, unscheduleItem,
   PUBLISHING_CLIENT_WHERE, notifyReadyForPublishing } from "@/lib/publishing";
 import { submitForReview } from "@/lib/publishing-review";
+import { endedRefusal } from "@/lib/client-ended";
 import { deletePostMentions, getPostMentions, savePostMentions } from "@/lib/mentions";
 
 function bad(error: string, status = 400) {
@@ -72,6 +73,16 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const action = String(b.action || "");
     const now = new Date();
     const posted = item.deliveries.some((d) => d.status === "POSTED");
+
+    // v0.40.0: nothing goes to the client or onto the calendar for a company we stopped working with.
+    if (["submit", "schedule", "post_now"].includes(action) && item.clientId) {
+      const ended = await endedRefusal(c.orgId, item.clientId);
+      if (ended) return bad(ended, 409);
+    }
+    if (action === "edit" && typeof b.clientId === "string" && b.clientId !== item.clientId) {
+      const ended = await endedRefusal(c.orgId, b.clientId);
+      if (ended) return bad(ended, 409);
+    }
 
     switch (action) {
       case "edit": {

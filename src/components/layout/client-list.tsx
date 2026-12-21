@@ -63,7 +63,11 @@ export function ClientList() {
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const list = (clients || []).filter((c) => !needle || c.name.toLowerCase().includes(needle));
-    return GROUPS.map((g) => ({ ...g, items: list.filter((c) => c.clientType === g.key) })).filter((g) => g.items.length > 0);
+    // v0.40.0: companies we stopped working with sit at the bottom, under "Former clients".
+    return [
+      ...GROUPS.map((g) => ({ ...g, items: list.filter((c) => !c.ended && c.clientType === g.key) })),
+      { key: "ENDED", label: "Former clients", items: list.filter((c) => c.ended) },
+    ].filter((g) => g.items.length > 0);
   }, [clients, q]);
 
   function pick(id: string) {
@@ -110,7 +114,7 @@ export function ClientList() {
           {g.items.map((c) => (
             <button key={c.id} onClick={() => pick(clientId === c.id ? "" : c.id)} className={row(clientId === c.id)} title={c.name}>
               <Avatar c={c} />
-              <span className="truncate">{c.name}</span>
+              <span className={cn("truncate", c.ended && clientId !== c.id && "text-[#7D838E]")}>{c.name}</span>
             </button>
           ))}
         </div>

@@ -20,6 +20,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ExternalLink, Loader2
 import { Header } from "@/components/layout/header";
 import { useRouter } from "next/navigation";
 import { PortfolioDashboard } from "@/components/publish/portfolio-dashboard";
+import { EndedControl } from "@/components/publish/ended-control";
 import { useSelectedClient } from "@/lib/selected-client";
 import { Card, SectionBody, ago, fmtIn, withClient, type Section } from "@/components/publish/ui";
 import { C, Columns, CoverageBars, Donut, Funnel, Legend, Lines, Meter, ScoreRing, TONE_COLOR, type HBarRow } from "@/components/publish/charts";
@@ -71,7 +72,7 @@ export function DashboardClient() {
  * pipeline charts and the full tables are folded under "More detail".
  */
 function ClientDashboard({ clientId }: { clientId: string }) {
-  const { clients, setClientId } = useSelectedClient();
+  const { clients, setClientId, reload } = useSelectedClient();
   const router = useRouter();
   const [win, setWin] = useState<WindowKey>("week");
   const [data, setData] = useState<Data | null>(null);
@@ -132,6 +133,7 @@ function ClientDashboard({ clientId }: { clientId: string }) {
         }
       />
       {err && <div className="text-sm rounded-lg px-3 py-2 mb-4 bg-red-50 text-red-800">{err}{data ? " — showing the last loaded data." : ""}</div>}
+      {data && !notServed && <EndedControl clientId={clientId} onChange={() => { void load(); reload(); }} />}
       {!data ? (
         !err && <div className="text-sm text-gray-500 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : notServed ? (

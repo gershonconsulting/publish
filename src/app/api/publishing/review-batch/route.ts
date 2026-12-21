@@ -12,6 +12,7 @@ import prisma from "@/lib/db-raw";
 import { publishingCaller } from "@/lib/publishing-auth";
 import { PUBLISHING_CLIENT_WHERE } from "@/lib/publishing";
 import { submitBatch } from "@/lib/publishing-review";
+import { endedRefusal } from "@/lib/client-ended";
 
 export async function POST(req: NextRequest) {
   const c = await publishingCaller(true);
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest) {
     if (!b?.clientId) return NextResponse.json({ success: false, error: "Pick the company first." }, { status: 400 });
     const cl = await prisma.client.findFirst({ where: { id: b.clientId, organizationId: c.orgId, ...PUBLISHING_CLIENT_WHERE }, select: { id: true } });
     if (!cl) return NextResponse.json({ success: false, error: "Publishing is only for campaign and internal companies." }, { status: 400 });
+    const ended = await endedRefusal(c.orgId, cl.id); // v0.40.0: no review email for a company we stopped working with
+    if (ended) return NextResponse.json({ success: false, error: ended, ended: true }, { status: 409 });
     const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string").slice(0, 200) : null;
     const out = await submitBatch(c.orgId, cl.id, ids, c.name, b.name ?? null);
     if (!out.sent.length) {

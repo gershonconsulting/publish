@@ -7,6 +7,7 @@
  * written to the item's thread and emailed to the team.
  */
 import prisma from "@/lib/db-raw";
+import { endedRefusal } from "@/lib/client-ended";
 import type { ReviseResult } from "@/lib/publishing-revise";
 import {
   addEvent, alertTeamBurst, burstSend, mediaCount, withCompanyTags, esc, getSettings, getTarget, notifyReadyForPublishing, quote, reviewToken, reviewUrl, sendMail, textProblems, validatorOf,
@@ -52,6 +53,8 @@ export async function submitForReview(
   const item = await prisma.contentItem.findFirst({ where: { id: itemId, organizationId: orgId } });
   if (!item) return "Content not found.";
   if (!item.clientId) return "Pick the client first — the review goes to their reviewer.";
+  const ended = await endedRefusal(orgId, item.clientId); // v0.40.0
+  if (ended) return ended;
   if (!["DRAFT", "CHANGES_REQUESTED", "IN_REVIEW"].includes(item.status)) return "This content is already approved.";
   // v0.37.0 (Olivier 2026-12-02: "We now suggest 3 pictures per post and the user selects one"):
   // a post going to the client with no picture yet gets its 3 options (1 AI, 1 real photo,

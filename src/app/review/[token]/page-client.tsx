@@ -112,7 +112,7 @@ export function ReviewClient({ token, focusBatch = null, focusPost = null }: { t
             Couldn&apos;t refresh just now: {err} — what you see may be slightly out of date.
           </div>
         )}
-        {waitingIds.length > 0 && <ApproveAll ids={waitingIds} token={token} onDone={load} />}
+        {waitingIds.length > 0 && <ApproveAll ids={waitingIds} versions={Object.fromEntries(shown.map((i) => [i.id, i.version]))} token={token} onDone={load} />}
         {ordered.length === 0 && (
           <p className="text-sm text-gray-500 bg-white border border-dashed border-gray-300 rounded-xl p-6 text-center">Nothing to review right now — thank you!</p>
         )}
@@ -138,7 +138,7 @@ export function ReviewClient({ token, focusBatch = null, focusPost = null }: { t
   );
 }
 
-function ApproveAll({ ids, token, onDone }: { ids: string[]; token: string; onDone: () => void }) {
+function ApproveAll({ ids, versions, token, onDone }: { ids: string[]; versions: Record<string, number>; token: string; onDone: () => void }) {
   const n = ids.length;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -146,8 +146,9 @@ function ApproveAll({ ids, token, onDone }: { ids: string[]; token: string; onDo
     if (!confirm(`Approve all ${n} post${n === 1 ? "" : "s"} waiting for your review?`)) return;
     setBusy(true); setMsg(null);
     try {
-      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_all", ids }) });
+      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "approve_all", ids, versions }) });
       const j = await r.json();
+      if (j?.changed) onDone(); // show the new version
       if (!j?.success) throw new Error(j?.error || "Could not approve.");
       setMsg(j.note || "All approved — thank you.");
       onDone();
@@ -210,8 +211,9 @@ function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; toke
     if (action !== "approve" && !body.trim()) { setMsg(action === "request_changes" ? "Tell us what to change." : "Write a comment first."); return; }
     setBusy(true); setMsg(null);
     try {
-      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: i.id, action, body }) });
+      const r = await fetch(`/api/review/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contentId: i.id, action, body, versions: { [i.id]: i.version } }) });
       const j = await r.json();
+      if (j?.changed) onDone(); // show the new version
       if (!j?.success) throw new Error(j?.error || "Could not send.");
       setBody("");
       // v0.31.0: comments are never turned into a new version automatically — our team revises.
@@ -311,6 +313,15 @@ function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; toke
               </div>
             </div>
           )}
+        </div>
+      )}
+      {/* v0.40.1: the team's preview shows where the client's Approve button is. */}
+      {!canAct && i.status === "IN_REVIEW" && (
+        <div className="border-t-2 border-gray-200 px-4 py-4 bg-gray-50 flex flex-wrap items-center gap-2">
+          <button disabled className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-white bg-emerald-600 rounded-lg opacity-50">
+            <Check size={14} /> Approve
+          </button>
+          <span className="text-[11px] text-gray-500">Preview — the client can press this button.</span>
         </div>
       )}
       {canAct && (actionable || i.status === "CHANGES_REQUESTED") && (

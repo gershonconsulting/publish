@@ -10,7 +10,7 @@ export const runtime = "edge";
  * is logged (Publish → Review access). A Gershon team member sees a preview only.
  *
  * GET  → { client, items: posts waiting for review + recent history, with threads, viewer }
- * POST { contentId, action: "comment" | "request_changes" | "approve", name?, body? }
+ * POST { contentId, action: "comment" | "request_changes" | "approve", name?, body?, versions? }
  *      → comment / request_changes are logged and emailed to the team; since v0.31.0
  *        no new version is written automatically (the team revises by hand).
  */
@@ -25,7 +25,8 @@ import { clientAction, type ClientAction } from "@/lib/publishing-review";
 import { CLIENT_MESSAGE, clientVisibleEvents } from "@/lib/review-thread";
 import { choicesFor } from "@/lib/picture-choices";
 import { readFocus, reviewScope } from "@/lib/review-focus";
-import { approvalScope, approvalActionIds } from "@/lib/approval-links-model";
+import { approvalScope, approvalActionIds, changedSince } from "@/lib/approval-links-model";
+import { syncSharedPosts } from "@/lib/approval-sync";
 
 const ITEM_SELECT = {
   id: true, title: true, text: true, textX: true, platforms: true, status: true, scheduledAt: true, version: true,
@@ -52,6 +53,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
   const v = await viewerOf(req, link);
   const gate = gateResponse(v, brand);
   if (gate) return gate;
+  // v0.40.1: a post on this link never stays in "Draft" — the client gets the Approve button.
+  if (r.approval) await syncSharedPosts(r.orgId, r.approval.ids, r.approval.name, "Approvals").catch((e) => console.warn("[approvals] sync failed", e));
   const [waiting, history, log] = await Promise.all([
     // v0.25.1: waiting posts and history are read separately — with one "take 100" ordered by
     // date, a company with a long history could lose the batch the email was about.
@@ -105,7 +108,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   const who = v.decision.name;
   // v0.37.0: the post's log says who validated AND how they were identified.
   const identity = signedLine(v.who?.email ?? null);
-  const b = (await req.json().catch(() => null)) as { contentId?: string; action?: string; name?: string; body?: string; ids?: unknown } | null;
+  const b = (await req.json().catch(() => null)) as { contentId?: string; action?: string; name?: string; body?: string; ids?: unknown; versions?: unknown } | null;
   const action = b?.action as ClientAction;
   if (!["comment", "request_changes", "approve", "approve_all", "choose_picture"].includes(action) || (action !== "approve_all" && !b?.contentId)) {
     return NextResponse.json({ success: false, error: "Bad request" }, { status: 400 });
@@ -113,6 +116,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ token: str
   const out: { revised?: import("@/lib/publishing-revise").ReviseResult; note?: string | null } = {};
   // v0.25.1: "Approve all" on a focused link approves only the posts shown (ids).
   const ids = Array.isArray(b?.ids) ? (b!.ids as unknown[]).filter((x): x is string => typeof x === "string").slice(0, r.approval ? 2000 : 300) : null;
+  // v0.40.1: the approval covers the version on the client's screen, not one saved meanwhile.
+  if (action === "approve" || action === "approve_all") {
+    const seen = b?.versions && typeof b.versions === "object" ? (b.versions as Record<string, unknown>) : null;
+    const asked = action === "approve" ? [b!.contentId!] : ids ?? [];
+    const now = seen ? await prisma.contentItem.findMany({ where: { organizationId: r.orgId, id: { in: asked } }, select: { id: true, version: true } }) : [];
+    const n = changedSince(now, seen).length;
+    if (n) return NextResponse.json({ success: false, changed: true, error: `${n === 1 ? "A post was" : `${n} posts were`} updated since you opened this page. The new version is now shown — please check it, then approve.` }, { status: 409 });
+  }
   if (r.approval) {
     if (action !== "approve_all" && !r.approval.ids.includes(b!.contentId!)) {
       return NextResponse.json({ success: false, error: "Post not found in this approval link." }, { status: 404 });

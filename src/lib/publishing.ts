@@ -703,6 +703,7 @@ export async function scheduleItem(orgId: string, itemId: string, when: Date): P
  * The wording or the pictures changed: it is a new version, and anything
  * approved or with the client goes back to DRAFT (approval covers exactly what
  * was approved). Whatever has not gone out yet is unscheduled.
+ * v0.40.1: a post on an approval link then returns to "Waiting for validation" (lib/approval-sync.ts).
  */
 export async function markChanged(orgId: string, itemId: string, by: string, note: string): Promise<void> {
   const item = await prisma.contentItem.findFirst({ where: { id: itemId, organizationId: orgId } });
@@ -717,6 +718,8 @@ export async function markChanged(orgId: string, itemId: string, by: string, not
     },
   });
   await addEvent(orgId, item.id, item.version + 1, "edited", "team", by, note);
+  const { resubmitIfShared } = await import("@/lib/approval-sync");
+  await resubmitIfShared(orgId, item.id, by);
 }
 
 export async function mediaCount(itemId: string): Promise<number> {

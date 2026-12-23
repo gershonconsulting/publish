@@ -7,7 +7,8 @@ export const runtime = "edge";
  *   edit        { title?, text?, textX?, platforms?, clientId? }
  *               A wording/network change makes it a new version; approved or
  *               scheduled content goes back to DRAFT (approval covers the exact
- *               wording) and anything not yet posted is unscheduled.
+ *               wording) and anything not yet posted is unscheduled. v0.40.1: when
+ *               the post is on an approval link it goes on to IN_REVIEW, no email.
  *   submit                 → IN_REVIEW, emails the client's reviewer the link
  *   approve                → APPROVED internally (team), no client review
  *   reopen                 → DRAFT
@@ -27,6 +28,7 @@ import {
   MEDIA_SELECT, addEvent, getSettings, parsePlatforms, reviewToken, reviewUrl, rollUp, scheduleItem, textProblems, unscheduleItem,
   PUBLISHING_CLIENT_WHERE, notifyReadyForPublishing } from "@/lib/publishing";
 import { submitForReview } from "@/lib/publishing-review";
+import { resubmitIfShared } from "@/lib/approval-sync";
 import { endedRefusal } from "@/lib/client-ended";
 import { deletePostMentions, getPostMentions, savePostMentions } from "@/lib/mentions";
 
@@ -111,6 +113,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         // v0.33.0: "@" pages picked in the editor are kept with the post (only those still in the text).
         await savePostMentions(c.orgId, item.id, [text, textX || ""], b.mentions);
         if (wordingChanged) await addEvent(c.orgId, item.id, item.version + 1, "edited", "team", c.name, `Version ${item.version + 1}`);
+        // v0.40.1: on an approval link, the new version waits for the client again (not "Draft").
+        if (wordingChanged) await resubmitIfShared(c.orgId, item.id, c.name);
         break;
       }
       case "submit": {

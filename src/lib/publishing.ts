@@ -22,15 +22,16 @@
  *    and by a 15-minute GitHub Actions cron — marks deliveries that never went
  *    out (MISSED), claims that never reported back (FAILED), confirms POSTED
  *    ones against the collected posts, rolls each item up to PUBLISHED /
- *    PARTIAL / FAILED, and sends ONE digest (v0.7.5, PUB-212) listing each
- *    new problem once and each sign-out once — at most one per New York day
- *    (v0.11.3, sweep-digest.ts digestDue + Resend Idempotency-Key).
+ *    PARTIAL / FAILED, emails social@ the posts that just failed (v0.42.0, PUB-219,
+ *    lib/failure-alert.ts), and sends ONE digest (PUB-212) with each sign-out once —
+ *    at most one per New York day (v0.11.3, sweep-digest.ts digestDue).
  *
  * NEVER DOUBLE-POSTS: a delivery is retried only when the extension reports
  * it failed BEFORE clicking Post.
  */
 import { markAlerted, newFailures, type AlertStore, type FailedPost } from "@/lib/alert-dedupe";
 import { digestDue, digestHtml, digestIdempotencyKey, digestSubject, lastDigestDay, saveDigestDay, type DigestEntry, type DigestKind } from "@/lib/sweep-digest";
+import { FAILURE_ALERT_TO, alertDue, failureHtml, failureRecipients, failureSubject, isUnclear, lastAlertAt, needsFallback, saveAlertAt, type FailureEntry } from "@/lib/failure-alert";
 import type { ClientType } from "@prisma/client";
 import prisma from "@/lib/db-raw";
 import { endedKey, parseEnded } from "@/lib/client-ended-model";
@@ -833,8 +834,8 @@ export async function sweep(orgId: string): Promise<{ missed: number; failed: nu
     if (d.contentId) touched.add(d.contentId);
     missedPosts.push(d);
   }
-  // v0.7.5 — nothing is emailed here any more: misses, stuck posts, failures and
-  // sign-outs all go into ONE digest at the end of the sweep (PUB-212).
+  // Nothing is emailed here: misses, stuck posts and failures go into ONE PUB-219 below,
+  // sign-outs into the daily digest at the end of the sweep (PUB-212).
   const store = orgAlertStore(orgId);
   const missedWhy = (d: (typeof late)[number]) =>
     d.lastError || (d.clientId && routedEarly.has(d.clientId) ? "the client's own publishing browser (Chrome with the Social extension) was offline or signed out." : "the publishing browser (Chrome with the Social extension) was offline or signed out.");
@@ -872,9 +873,21 @@ export async function sweep(orgId: string): Promise<{ missed: number; failed: nu
     ...gaveUp.map((d) => ({ d, kind: "failed" as const, reason: d.lastError || "Publishing failed." })),
   ];
   const fresh = new Set((await newFailures(store, candidates.map((c) => failedOf(c.d)), now)).map((p) => p.id));
-  // v0.11.3: the whole PUB-212 digest goes out at most once per New York day (see digestDue);
-  // rows found after it stay out of the ledger and go into the next day's digest.
-  const postsToSend = candidates.filter((c) => fresh.has(c.d.id));
+  const unreported = candidates.filter((c) => fresh.has(c.d.id));
+  const postEntries = async (list: typeof candidates): Promise<FailureEntry[]> => {
+    const ids = [...new Set(list.map((c) => c.d.clientId).filter((x): x is string => !!x))];
+    const names = new Map((await prisma.client.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((c) => [c.id, c.name] as const));
+    return list.map(({ d, kind, reason }) => ({
+      kind,
+      company: (d.clientId && names.get(d.clientId)) || "—",
+      network: NET_LABEL[d.platform as Net] ?? d.platform,
+      reason,
+      link: publishLink("/publishing/calendar", { client: d.clientId, item: d.contentId }),
+      when: `scheduled ${nyTime(d.scheduledAt)}`,
+      excerpt: (d.text || "").split("\n")[0].slice(0, 100),
+      unclear: isUnclear(kind, reason),
+    }));
+  };
 
   const unconfirmed = await prisma.scheduledPost.findMany({
     where: { organizationId: orgId, status: "POSTED", verifiedAt: null, postedAt: { gt: new Date(now - 14 * 86400000) } },
@@ -906,6 +919,27 @@ export async function sweep(orgId: string): Promise<{ missed: number; failed: nu
   }
 
   for (const id of touched) await rollUp(id);
+
+  // v0.42.0 (Olivier 2026-12-23): social@ is told as soon as a post fails (PUB-219), not in
+  // the next daily digest. Not sent → not in the ledger → tried again by the next sweep.
+  let alerted = false;
+  if (unreported.length && alertDue(await lastAlertAt(store), now)) {
+    try {
+      const entries = await postEntries(unreported);
+      const runs = sortedIds(unreported.map((c) => `${c.d.id}@${c.d.scheduledAt.getTime()}`));
+      for (const to of failureRecipients(await teamRecipient(orgId))) {
+        const ok = await sendMail(to, failureSubject(entries), failureHtml(entries), { href: publishLink("/publishing/calendar"), label: "Open the calendar in Publish" },
+          "POST_FAILED_NOW", "internal", { idempotencyKey: mailIdempotencyKey("PUB-219", now, [orgId, to, runs]) });
+        if (to === FAILURE_ALERT_TO) alerted = ok;
+      }
+      if (alerted) {
+        await markAlerted(store, unreported.map((c) => failedOf(c.d)), now);
+        await saveAlertAt(store, now);
+      }
+    } catch { /* the rest of the sweep still runs; the next one tries again */ }
+  }
+  // PUB-212 (once per New York day) only carries a post whose own alert could not be sent for a while.
+  const postsToSend = alerted ? [] : unreported.filter((c) => needsFallback(c.d.alertedAt?.getTime(), now));
 
   // Sign-outs lasting more than 10 minutes, per network — for the workspace
   // browser and for each company's own browser (v4.42.0). v0.7.5: one row each
@@ -947,7 +981,6 @@ export async function sweep(orgId: string): Promise<{ missed: number; failed: nu
 
   if ((postsToSend.length || signOuts.length) && digestDue(await lastDigestDay(store), now)) {
     const ids = new Set<string>();
-    for (const c of postsToSend) if (c.d.clientId) ids.add(c.d.clientId);
     for (const o of signOuts) for (const id of o.ids) if (id) ids.add(id);
     const names = new Map(
       (await prisma.client.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name] as const),
@@ -958,15 +991,7 @@ export async function sweep(orgId: string): Promise<{ missed: number; failed: nu
       o.entry.company = list.join(", ") || "—";
     }
     const entries: DigestEntry[] = [
-      ...postsToSend.map(({ d, kind, reason }) => ({
-        kind,
-        company: nameOf(d.clientId),
-        network: NET_LABEL[d.platform as Net] ?? d.platform,
-        reason,
-        link: publishLink("/publishing/calendar", { client: d.clientId, item: d.contentId }),
-        when: `scheduled ${nyTime(d.scheduledAt)}`,
-        excerpt: (d.text || "").split("\n")[0].slice(0, 100),
-      })),
+      ...(await postEntries(postsToSend)),
       ...signOuts.map((o) => o.entry),
     ];
     const sent = await alertTeam(orgId, digestSubject(entries), digestHtml(entries), "SWEEP_DIGEST", {

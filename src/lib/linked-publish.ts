@@ -127,7 +127,7 @@ export async function apiPublishDue(orgId: string): Promise<{ posted: number; fa
       }
       if (giveUp) {
         failed++;
-        // v0.7.5: reported in the next sweep digest (PUB-212) — this runs inside sweep().
+        // Reported by the sweep's immediate alert to social@ (PUB-219).
       }
     }
     if (d.contentId) {

@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       });
       st.lastError = error;
       // v0.7.5: no email here any more — the FAILED post (alertedAt set) goes into
-      // the next sweep's single digest (PUB-212, "N posts did not go out today").
+      // the next sweep's immediate alert to social@ (PUB-219, lib/failure-alert.ts).
     }
     await savePublisherState(caller.orgId, st, caller.clientId);
     await learnFromResult(caller.orgId, validBrowserId(b.browser), d.platform, d.target, b.outcome || "", error).catch(() => null);

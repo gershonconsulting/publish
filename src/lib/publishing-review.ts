@@ -48,7 +48,8 @@ export async function submitForReview(
   orgId: string,
   itemId: string,
   by: string,
-  opts: { notify?: boolean; batch?: string | null } = {},
+  /** preparePictures: false — never look for picture options here (a page is loading, or the team is editing). */
+  opts: { notify?: boolean; batch?: string | null; preparePictures?: boolean } = {},
 ): Promise<string | null> {
   const item = await prisma.contentItem.findFirst({ where: { id: itemId, organizationId: orgId } });
   if (!item) return "Content not found.";
@@ -61,7 +62,7 @@ export async function submitForReview(
   // 1 of the client's own pictures) as the pictures the client chooses from on the review link.
   const media = await mediaCount(item.id);
   let choices = await choiceCount(orgId, item.id);
-  if (media === 0 && choices === 0) choices = await offerOptionsToClient(orgId, item.id, { prepare: true }).catch(() => 0);
+  if (media === 0 && choices === 0 && opts.preparePictures !== false) choices = await offerOptionsToClient(orgId, item.id, { prepare: true }).catch(() => 0);
   // v0.27.0: pictures loaded for the client to choose from count as the picture.
   const problems = textProblems(item, await getSettings(orgId), pictureCount(media, choices));
   if (problems.length) return problems.join(" ");

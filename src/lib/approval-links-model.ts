@@ -58,3 +58,22 @@ export function approvalProgress<T extends { id: string; status: string }>(items
   const approved = scoped.filter((i) => (APPROVED_STATUSES as readonly string[]).includes(i.status)).length;
   return { approved, total: scoped.length };
 }
+
+/**
+ * v0.40.1 (Olivier 2026-12-23, Altavia): a post the client already has on an approval link must
+ * not stay in "Draft" (link older than v0.31.0, or post edited after the link was shared): it goes
+ * back to "Waiting for validation" with its current version, so the client can approve it.
+ * "Changes requested" waits for the team; a post the team took back by hand ("Back to draft"
+ * after it was last sent) stays a draft until the team sends it again.
+ */
+export type SharedPost = { status: string; lastMove?: string | null };
+export function sharedPostState(p: SharedPost): "resubmit" | "held" | "leave" {
+  if (p.status !== "DRAFT") return "leave";
+  return p.lastMove === "reopened" ? "held" : "resubmit";
+}
+
+/** Approval covers the exact version on the client's screen: ids whose post changed since. */
+export function changedSince(items: { id: string; version: number }[], seen: Record<string, unknown> | null): string[] {
+  if (!seen) return [];
+  return items.filter((i) => typeof seen[i.id] === "number" && seen[i.id] !== i.version).map((i) => i.id);
+}

@@ -12,6 +12,7 @@ export const runtime = "edge";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db-raw";
 import { publishingCaller } from "@/lib/publishing-auth";
+import { resubmitIfShared } from "@/lib/approval-sync";
 import { IMAGE_MIMES, MAX_IMAGES, MAX_IMAGE_BYTES, MEDIA_SELECT, markChanged, mediaUrl } from "@/lib/publishing";
 
 function key(): string {
@@ -64,6 +65,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     });
     if (["IN_REVIEW", "APPROVED", "SCHEDULED", "FAILED"].includes(item.status)) {
       await markChanged(c.orgId, item.id, c.name, b?.replace && !b?.added ? "Picture replaced" : "Picture added");
+    } else if (item.status === "DRAFT") {
+      await resubmitIfShared(c.orgId, item.id, c.name); // the picture was what the post was missing
     }
     return NextResponse.json({ success: true, data: { ...m, url: mediaUrl(m) } });
   } catch (e) {

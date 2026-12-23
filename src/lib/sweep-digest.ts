@@ -1,6 +1,8 @@
 /**
  * v0.7.5 — ONE internal email per sweep run (PUB-212).
  * v0.11.3 — and at most ONE PUB-212 per New York day (see the bottom of this file).
+ * v0.42.0 — failed posts are emailed at once (PUB-219, failure-alert.ts); PUB-212 keeps the
+ *           sign-outs and any post whose own alert could not be sent.
  *
  * Audit 2026-10-23 → 10-27: every day at 15:30Z the team got four near-identical
  * "[PUB-205/207/209] A X post did not go out" emails (one per company —
@@ -93,7 +95,7 @@ export function digestHtml(entries: DigestEntry[]): string {
   return `<p>${posts ? `<b>${posts} post${posts === 1 ? "" : "s"} did not go out</b>` : "Nothing failed"}${outs ? `, and <b>${outs} publishing sign-in${outs === 1 ? "" : "s"}</b> need${outs === 1 ? "s" : ""} attention` : ""}:</p>
     <table style="border-collapse:collapse;font-size:13px"><tr><th style="${th}">Company</th><th style="${th}">Network</th><th style="${th}">What happened</th><th style="${th}">Reason</th><th style="${th}"></th></tr>${rows.join("")}</table>
     ${list.length > DIGEST_MAX_ROWS ? `<p>…and ${list.length - DIGEST_MAX_ROWS} more in the calendar.</p>` : ""}
-    <p style="color:#666;font-size:12px">One email a day at most (first check from ${DIGEST_SEND_HOUR_NY}:00 New York time). Anything that fails after it is in tomorrow's email; the calendar always shows it right away. Each post is reported once — again only if it fails again after a Retry, or after 7 days. A sign-out is reported once per sign-out.</p>`;
+    <p style="color:#666;font-size:12px">One email a day at most (first check from ${DIGEST_SEND_HOUR_NY}:00 New York time). A post that fails has its own email within minutes (PUB-219); it is listed here only when that email could not be sent. A sign-out is reported once per sign-out.</p>`;
 }
 
 // ── Content inventory (PUB-201): send only on change ─────────────────────────

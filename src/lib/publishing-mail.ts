@@ -76,6 +76,8 @@ export const PUBLISH_MAILS = {
   // v0.34.0: someone signed in with LinkedIn on a client review link but is not one of the
   // company's reviewers — the team allows or refuses them in Review access.
   REVIEW_ACCESS: { no: "PUB-218", audience: "internal", title: "Review link access requested" },
+  // v0.42.0: posts that just failed, at once, to social@gershonconsulting.com (Olivier 2026-12-23).
+  POST_FAILED_NOW: { no: "PUB-219", audience: "internal", title: "Post failed to publish (immediate alert)" },
   // A validation email (1xx) that goes to the team because the company has no
   // reviewer is re-labelled internal at send time, keeping its number.
 } as const satisfies Record<string, MailDef>;

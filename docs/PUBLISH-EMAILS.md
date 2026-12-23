@@ -43,11 +43,15 @@ Two families: **1xx = client emails**, **2xx = internal emails**. Code: `src/lib
 | PUB-213 | Internal | Personal LinkedIn connection expiring (v0.14.0) | Connections |
 | PUB-214 | Internal | Knowledge validation update (v0.16.0): a section was marked "Needs changes" (internal or client check), or every section passed one level. Publish never emails the review links themselves. | Knowledge Base |
 | PUB-215 | Internal | Weekly connections report (v0.21.0), Mondays (New York), to report@gershonconsulting.com: companies with no direct LinkedIn/X connection, expired/broken ones, one posting elsewhere, or expiring within 14 days, plus the week's connection changes. | Connections |
+| PUB-219 | Internal | **Post failed to publish (immediate alert)** (v0.42.0), to social@gershonconsulting.com (+ the workspace alert address when different): sent by the first sweep after a post fails or misses its window — company, network, scheduled time, reason, what to do. Failures within 10 minutes of an alert are grouped into the next one; once per post, again after a Retry that fails. | each post (calendar, `?client=&item=`) |
 
 PUB-212 (v0.7.5): misses (205), stuck posts (206), failures from the Chrome extension (207) or a connected
 account (208) and sign-outs (209) found in one sweep go out as ONE email. Each post is reported once (ledger
 `post_alert_ledger` in org_settings): again only after a Retry that fails again, or after 7 days; a sign-out
 once per sign-out. Recipient and sender are unchanged (team alert address, internal From).
+
+v0.42.0: 205–208 now go out at once in PUB-219. PUB-212 keeps the sign-outs (209), plus any post whose PUB-219
+could not be sent for 30 minutes.
 
 PUB-101/102/103 go to the team (labelled Internal, same number) when the company has no reviewer.
 Never reuse or renumber a code. The jobs that send these still run from Social's scheduled workflows

@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "failed-post-alert", title: "Email to social@ as soon as a post fails to publish — reason, what to do, direct link", version: "0.42.0", state: "validation", since: "2026-12-23",
+    note: "Olivier 2026-12-23. PUB-219; replaces waiting for the next daily digest (PUB-212). Failures within 10 minutes of an alert are grouped" },
   { id: "approvals-waiting", title: "Posts shared through Approvals never stay in Draft — \"Waiting for validation\", Approve button for the client, counter follows", version: "0.40.1", state: "validation", since: "2026-12-23",
     note: "Olivier 2026-12-23 (Altavia). Links already sent are repaired when the client opens them or the team opens Approvals; an edited post goes back to the client; Approvals says why a post can't be approved yet" },
   { id: "client-ended", title: "No content for companies we stopped working with — \"We stopped working with them\" on the client dashboard, synced from the client registry", version: "0.40.0", state: "validation", since: "2026-12-21",

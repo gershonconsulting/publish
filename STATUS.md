@@ -1,6 +1,15 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-23 (v0.40.1 approvals: no shared post left in Draft)
+Last updated: 2026-12-23 (v0.42.0 immediate email to social@ when a post fails)
 
+
+## v0.42.0 — social@ is emailed as soon as a post fails (Olivier 2026-12-23: "une alerte par e-mail automatique à destination de social@ dès qu'un post passe en statut failed")
+- ✅ Before: failures were only in PUB-212, once a day from 10:00 New York — a post failing at 11:30 was reported the next morning
+- ✅ PUB-219 (lib/failure-alert.ts): sent by the first sweep that sees the failure (every minute while a publishing Chrome is on, else the 15-min cron). Covers extension failure, connected-account failure, never reported back, not published in time. Company, network, time, reason, what to do, link to the post
+- ✅ One email per sweep; failures within 10 min of an alert are grouped into the next; once per post, again after a Retry that fails
+- ✅ PUB-212 keeps the sign-outs, and any post whose PUB-219 could not be sent for 30 min
+- ✅ tests 257/257 (failure-alert 4 new, real sweep()), tsc clean, next build OK; no schema change
+- ❌ "Not published in time" is only known after the grace period (default 120 min after the scheduled time)
+- ❌ Merge + deploy (Olivier's "ship it"), then check the first real alert. 0.41.0 is reserved by PR #73
 
 ## v0.40.1 — posts shared through Approvals stayed in Draft (Olivier 2026-12-23, Altavia: the client could not approve them on the link)
 - ✅ Cause (code): only creating/saving a link submitted its posts. Links older than v0.31.0 never did, and any later edit (text, picture) put a shared post back to Draft

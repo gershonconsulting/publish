@@ -10,6 +10,7 @@ import { callApi } from "@/lib/api-call";
 import { PictureOptions } from "@/components/publishing/picture-options";
 import { ClientPictureChoices } from "@/components/publishing/client-picture-choices";
 import { MentionTextarea } from "@/components/publishing/mention-textarea";
+import { CLIENT_MESSAGE, canSwitchAudience, type Audience } from "@/lib/review-thread";
 import type { PageMention } from "@/lib/mentions-model";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Check, Copy, ExternalLink, Loader2, MessageSquare, RotateCcw, Send, Trash2, Undo2, X } from "lucide-react";
@@ -41,6 +42,7 @@ export function ItemPanel({
   const [when, setWhen] = useState(toLocalInput(null));
   const [comment, setComment] = useState("");
   const [reviseOn, setReviseOn] = useState(true);
+  const [audience, setAudience] = useState<Audience>("internal"); // v0.41.0: who reads the comment
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -108,7 +110,7 @@ export function ItemPanel({
     const r = await fetch(`/api/publishing/content/${id}/comments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body: comment, revise: reviseOn }),
+      body: JSON.stringify({ body: comment, revise: reviseOn && audience === "internal", audience }),
     });
     const j = await r.json().catch(() => null);
     setNote(null);
@@ -117,10 +119,26 @@ export function ItemPanel({
       setComment("");
       const rv = j.revised as { revised: boolean; version?: number; reason?: string } | null;
       if (rv?.revised) setNote(`New version ${rv.version} written from your comment — check it above.`);
+      else if (audience === "client") setNote("Sent — the client sees it under this post on the review and approval links.");
       else if (rv && reviseOn) setNote(`Comment saved. No new version: ${rv.reason}.`);
     }
     await load();
     onChanged();
+    setBusy(false);
+  }
+
+  /** v0.41.0: show an existing team comment to the client under the post, or hide it again. */
+  async function switchAudience(commentId: string, to: Audience) {
+    if (to === "client" && !confirm("Show this comment to the client? They will read it under this post on the review and approval links.")) return;
+    setBusy(true);
+    setErr(null);
+    const j = await callApi(`/api/publishing/content/${id}/comments`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commentId, audience: to }),
+    });
+    if (!j.success) setErr((j.error as string) || "Could not change who sees this comment.");
+    await load();
     setBusy(false);
   }
 
@@ -371,11 +389,18 @@ export function ItemPanel({
                   <div className="text-[11px] text-emerald-800 mb-0.5"><strong>{c.authorName || "Intelligence"}</strong> · v{c.version} · {fmt(c.createdAt)}</div>
                   <div className="whitespace-pre-wrap break-words text-gray-900">{c.body}</div>
                 </div>
-              ) : c.kind === "comment" || c.kind === "changes_requested" || (c.kind === "approved" && c.body && c.body !== "Approved internally") ? (
-                <div key={c.id} className={`rounded-lg px-3 py-2 text-sm ${c.authorRole === "client" ? "bg-violet-50 border border-violet-100" : "bg-gray-50 border border-gray-100"}`}>
+              ) : c.kind === "comment" || c.kind === CLIENT_MESSAGE || c.kind === "changes_requested" || (c.kind === "approved" && c.body && c.body !== "Approved internally") ? (
+                <div key={c.id} className={`rounded-lg px-3 py-2 text-sm ${c.authorRole === "client" ? "bg-violet-50 border border-violet-100" : c.kind === CLIENT_MESSAGE ? "bg-sky-50 border border-sky-100" : "bg-gray-50 border border-gray-100"}`}>
                   <div className="text-[11px] text-gray-500 mb-0.5">
                     <strong className="text-gray-800">{c.authorName || (c.authorRole === "client" ? "Client" : "Team")}</strong>
                     {c.authorRole === "client" ? " · client" : ""} · v{c.version} · {fmt(c.createdAt)}
+                    {c.kind === CLIENT_MESSAGE && <span className="ml-1 text-sky-700 font-medium">to the client</span>}
+                    {c.kind === "comment" && c.authorRole === "team" && <span className="ml-1">· internal</span>}
+                    {canWrite && item.clientId && canSwitchAudience(c) && (
+                      <button disabled={busy} onClick={() => switchAudience(c.id, c.kind === CLIENT_MESSAGE ? "internal" : "client")} className="ml-2 underline text-gray-600 disabled:opacity-50">
+                        {c.kind === CLIENT_MESSAGE ? "Hide from client" : "Show to client"}
+                      </button>
+                    )}
                     {c.kind === "changes_requested" && <span className="ml-1 text-orange-700 font-medium">asked for changes</span>}
                     {c.kind === "approved" && <span className="ml-1 text-sky-700 font-medium">approved</span>}
                   </div>
@@ -394,18 +419,25 @@ export function ItemPanel({
           </div>
           {canWrite && (
             <div className="mt-3">
-              <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} placeholder="Reply to the client or leave a note…" className="w-full text-sm border border-gray-300 rounded-lg p-2" />
+              {item.clientId && (
+                <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden text-xs mb-1.5" role="group" aria-label="Who reads this comment">
+                  {([["internal", "Internal note"], ["client", "To the client"]] as [Audience, string][]).map(([k, label]) => (
+                    <button key={k} type="button" aria-pressed={audience === k} onClick={() => setAudience(k)} className={`px-3 py-1 ${audience === k ? "bg-gray-900 text-white" : "bg-white text-gray-700"}`}>{label}</button>
+                  ))}
+                </div>
+              )}
+              <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} placeholder={audience === "client" ? "Write to the client — shown under this post on their link…" : "Leave a note for the team — the client never sees it…"} className="w-full text-sm border border-gray-300 rounded-lg p-2" />
               <div className="flex flex-wrap items-center gap-2 mt-1">
                 <button disabled={busy || !comment.trim()} onClick={sendComment} className={`${btn} bg-white text-gray-800 border-gray-300`}>
-                  {busy ? <Loader2 size={12} className="animate-spin" /> : <MessageSquare size={12} />} {busy && reviseOn ? "Writing the new version…" : "Comment"}
+                  {busy ? <Loader2 size={12} className="animate-spin" /> : <MessageSquare size={12} />} {busy && reviseOn && audience === "internal" ? "Writing the new version…" : audience === "client" ? "Send to the client" : "Add note"}
                 </button>
-                {["DRAFT", "IN_REVIEW", "CHANGES_REQUESTED"].includes(item.status) && (
+                {audience === "internal" && ["DRAFT", "IN_REVIEW", "CHANGES_REQUESTED"].includes(item.status) && (
                   <label className="text-[11px] text-gray-600 inline-flex items-center gap-1">
                     <input type="checkbox" checked={reviseOn} onChange={(e) => setReviseOn(e.target.checked)} />
                     Write a new version from this comment
                   </label>
                 )}
-                {["IN_REVIEW", "CHANGES_REQUESTED"].includes(item.status) && <span className="text-[11px] text-gray-500">The client&apos;s reviewer is emailed.</span>}
+                {audience === "client" && ["IN_REVIEW", "CHANGES_REQUESTED"].includes(item.status) && <span className="text-[11px] text-gray-500">The client&apos;s reviewer is also emailed (once a day at most).</span>}
               </div>
               {note && <div className="text-[11px] text-emerald-700 mt-1">{note}</div>}
             </div>

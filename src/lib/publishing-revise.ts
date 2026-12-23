@@ -27,6 +27,7 @@ import { addEvent, getSettings, LINKEDIN_MAX, MEDIA_SELECT, xLength, xMax } from
 import { aboutOf } from "@/lib/reports/ops/intelligence";
 import { clean, fitTo } from "@/lib/x-fit";
 import { stripLinks } from "@/lib/x-links";
+import { CLIENT_MESSAGE } from "@/lib/review-thread";
 import { getKB, kbForPrompt } from "@/lib/knowledge-base";
 import { keepMentions, mentionsIn, withLinkedInTag, withXTag } from "@/lib/company-tag";
 
@@ -104,7 +105,7 @@ export async function reviseFromComment(
     const kb = item.clientId ? await getKB(orgId, item.clientId).catch(() => null) : null;
     const xLimit = Math.min(xMax(await getSettings(orgId)), 280);
     const history = await prisma.contentComment.findMany({
-      where: { contentId: item.id, kind: { in: ["comment", "changes_requested"] } },
+      where: { contentId: item.id, kind: { in: ["comment", "changes_requested", CLIENT_MESSAGE] } },
       orderBy: { createdAt: "desc" },
       take: 6,
       select: { authorRole: true, body: true },

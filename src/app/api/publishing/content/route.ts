@@ -14,6 +14,7 @@ import { endedRefusal } from "@/lib/client-ended";
 import { isOnline, listBrowsers, targetStatus } from "@/lib/publish-browsers";
 import { directStatus } from "@/lib/linked-publish";
 import prisma from "@/lib/db-raw";
+import { CLIENT_MESSAGE } from "@/lib/review-thread";
 import { publishingCaller } from "@/lib/publishing-auth";
 import {
   ITEM_STATUSES, LINKEDIN_MAX, MAX_IMAGES, MEDIA_SELECT, addEvent, getPublisherState, getSettings, liveStatus, parsePlatforms, sweep, textProblems, xMax,
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
         include: {
           deliveries: { orderBy: { platform: "asc" } },
           media: { select: MEDIA_SELECT, orderBy: { position: "asc" } },
-          _count: { select: { comments: { where: { kind: "comment" } } } },
+          _count: { select: { comments: { where: { kind: { in: ["comment", CLIENT_MESSAGE] } } } } },
         },
         orderBy: [{ updatedAt: "desc" }],
         take: 500,

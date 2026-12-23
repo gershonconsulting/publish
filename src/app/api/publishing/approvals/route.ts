@@ -6,6 +6,7 @@ import { publishingCaller } from "@/lib/publishing-auth";
 import { reviewUrl } from "@/lib/publishing";
 import { APPROVAL_PREFIX, approvalInput, approvalProgress, approvalRecord, approvalUpdate, idsToSubmit } from "@/lib/approval-links-model";
 import { submitForReview } from "@/lib/publishing-review";
+import { syncSharedPosts, type NotReady } from "@/lib/approval-sync";
 import { LINKEDIN_MAX, MAX_IMAGES, getSettings, xMax } from "@/lib/publishing";
 
 type Skipped = { id: string; title: string; reason: string };
@@ -71,6 +72,16 @@ export async function GET(req: NextRequest) {
     if (sp.get("clientId") && a.clientId !== sp.get("clientId")) return [];
     return [{ token: row.key.slice(APPROVAL_PREFIX.length), a }];
   });
+  // v0.40.1: opening Approvals (sync=1, not the one-minute refresh) repairs posts already shared
+  // but still in Draft, and says which ones the client can't approve yet and why.
+  let notReady: Record<string, NotReady[]> | undefined;
+  if (sp.get("sync") === "1" && c.canWrite) {
+    notReady = {};
+    for (const { token, a } of records) {
+      const s = await syncSharedPosts(c.orgId, a.ids, a.name, c.name);
+      if (s.notReady.length) notReady[token] = s.notReady;
+    }
+  }
   // v0.38.0: "X/Y posts approved" from the posts' current status — one query for every link.
   const allIds = [...new Set(records.flatMap((r) => r.a.ids))];
   const statuses = allIds.length
@@ -81,7 +92,7 @@ export async function GET(req: NextRequest) {
     return { token, name: a.name, clientId: a.clientId, scopeName: a.scopeName, createdAt: a.createdAt,
       updatedAt: a.updatedAt || null, count: progress.total, approved: progress.approved, url: reviewUrl(token) };
   });
-  return NextResponse.json({ success: true, data: { links, canWrite: c.canWrite } });
+  return NextResponse.json({ success: true, data: { links, canWrite: c.canWrite, ...(notReady ? { notReady } : {}) } });
 }
 
 export async function POST(req: NextRequest) {

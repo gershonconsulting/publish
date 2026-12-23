@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "approvals-waiting", title: "Posts shared through Approvals never stay in Draft — \"Waiting for validation\", Approve button for the client, counter follows", version: "0.40.1", state: "validation", since: "2026-12-23",
+    note: "Olivier 2026-12-23 (Altavia). Links already sent are repaired when the client opens them or the team opens Approvals; an edited post goes back to the client; Approvals says why a post can't be approved yet" },
   { id: "client-ended", title: "No content for companies we stopped working with — \"We stopped working with them\" on the client dashboard, synced from the client registry", version: "0.40.0", state: "validation", since: "2026-12-21",
     note: "Olivier 2026-12-21. Autopilot, Fill the gap, new posts, review emails, approval links and scheduling stop; posts scheduled for later go back to Approved; reminders and reports leave them out; undo with \"Working with them again\"" },
   { id: "approval-counter", title: "Approvals list — \"X/Y posts approved\" on every link, from the posts' current status", version: "0.38.0", state: "validation", since: "2026-12-07",

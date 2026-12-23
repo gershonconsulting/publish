@@ -33,12 +33,14 @@ export function ApprovalsClient() {
   const [editing, setEditing] = useState<string | null>(null);
   const [created, setCreated] = useState<Saved | null>(null);
   const [revision, setRevision] = useState(0);
+  // v0.40.1: shared posts the client can't approve yet, with the reason, per link.
+  const [notReady, setNotReady] = useState<Record<string, Saved["skipped"]>>({});
 
   useEffect(() => {
     let active = true;
     setLoading(true); setError("");
-    read(`/api/publishing/approvals${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`)
-      .then((d) => { if (active) { setLinks(d.links); setCanWrite(d.canWrite); } })
+    read(`/api/publishing/approvals?sync=1${clientId ? `&clientId=${encodeURIComponent(clientId)}` : ""}`)
+      .then((d) => { if (active) { setLinks(d.links); setNotReady(d.notReady || {}); setCanWrite(d.canWrite); } })
       .catch((e) => { if (active) setError(e.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -79,13 +81,14 @@ export function ApprovalsClient() {
         <h3 className="font-medium text-gray-900 break-words">{a.name}</h3>
         <p className="text-sm text-gray-600 flex flex-wrap items-center gap-2">{a.scopeName} · <ApprovedCount approved={a.approved} total={a.count} /></p>
         <p className="text-xs text-gray-500">Created {new Date(a.createdAt).toLocaleString()}{a.updatedAt ? ` · edited ${new Date(a.updatedAt).toLocaleString()}` : ""}</p>
+        <NotReadyPosts posts={notReady[a.token]} />
         <LinkActions url={a.url} onEdit={canWrite ? () => { setEditing(a.token); setCreating(false); setCreated(null); } : undefined} />
       </article>)}</div>
       <div className="hidden md:block overflow-x-auto border rounded-lg bg-white">
       <table className="w-full text-left text-sm">
         <thead className="bg-gray-50 text-gray-600"><tr>{["Request", "Client / workspace", "Created", "Approved", "Link"].map((label) => <th key={label} className="p-3 font-medium">{label}</th>)}</tr></thead>
         <tbody>{links.map((a) => <tr key={a.token} className="border-t align-top">
-          <td className="p-3 font-medium text-gray-900">{a.name}</td><td className="p-3">{a.scopeName}</td>
+          <td className="p-3 font-medium text-gray-900">{a.name}<NotReadyPosts posts={notReady[a.token]} /></td><td className="p-3">{a.scopeName}</td>
           <td className="p-3 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}{a.updatedAt && <div className="text-xs text-gray-500">edited {new Date(a.updatedAt).toLocaleString()}</div>}</td><td className="p-3 whitespace-nowrap"><ApprovedCount approved={a.approved} total={a.count} /></td>
           <td className="p-3"><LinkActions url={a.url} onEdit={canWrite ? () => { setEditing(a.token); setCreating(false); setCreated(null); } : undefined} /></td>
         </tr>)}</tbody>
@@ -99,6 +102,14 @@ function ApprovedCount({ approved, total }: { approved: number; total: number })
   const tone = done ? "bg-emerald-50 text-emerald-800 border-emerald-200" : approved > 0 ? "bg-amber-50 text-amber-900 border-amber-200" : "bg-gray-50 text-gray-700 border-gray-200";
   return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${tone}`} title="Counted from each post's current status">
     {approved}/{total} post{total === 1 ? "" : "s"} approved</span>;
+}
+
+function NotReadyPosts({ posts }: { posts?: Saved["skipped"] }) {
+  if (!posts?.length) return null;
+  return <details className="mt-1 text-xs font-normal text-amber-900">
+    <summary className="cursor-pointer">{posts.length} post{posts.length === 1 ? "" : "s"} still in draft — the client can't approve {posts.length === 1 ? "it" : "them"} yet</summary>
+    <ul className="list-disc ml-5 mt-1">{posts.map((p) => <li key={p.id}>{p.title}: {p.reason}</li>)}</ul>
+  </details>;
 }
 
 function LinkActions({ url, onEdit }: { url: string; onEdit?: () => void }) {

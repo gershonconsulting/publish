@@ -1,6 +1,14 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-21 (v0.40.0 no content for former clients)
+Last updated: 2026-12-23 (v0.40.1 approvals: no shared post left in Draft)
 
+
+## v0.40.1 — posts shared through Approvals stayed in Draft (Olivier 2026-12-23, Altavia: the client could not approve them on the link)
+- ✅ Cause (code): only creating/saving a link submitted its posts. Links older than v0.31.0 never did, and any later edit (text, picture) put a shared post back to Draft
+- ✅ lib/approval-sync.ts: drafts of a link go to "Waiting for validation" when the client opens the link and when the team opens Approvals; an edited / re-pictured post on a link returns to the client at once. No email. Same link
+- ✅ Left alone: "Changes requested" (team's turn), "Back to draft" pressed by the team, INTERNAL companies (they auto-approve after 48 h), posts not ready — Approvals shows those with the reason
+- ✅ An approval carries the version on the client's screen; a post changed meanwhile is refused and reloaded. Team preview shows a disabled Approve button
+- ✅ tests/approval-sync.test.mts (real routes, in-memory DB); no schema change
+- ❌ Merge + deploy (Olivier's "ship it"), then check the Altavia link
 
 ## v0.40.0 — no content for companies we stopped working with (Olivier 2026-12-21: "We can stop creating content for the companies we stop working for")
 - ✅ Client dashboard → "We stopped working with <company>" (reason optional) / "Working with them again". Stored in org_settings client_ended:<clientId> — NOT Client.status, so Social (shared table, still watches e.g. Urban Factory) is untouched. lib/client-ended(-model).ts

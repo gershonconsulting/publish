@@ -26,6 +26,8 @@ export const FEATURES: Feature[] = [
   // 🟠 pending validation
   { id: "failed-post-alert", title: "Email to social@ as soon as a post fails to publish — reason, what to do, direct link", version: "0.42.0", state: "validation", since: "2026-12-23",
     note: "Olivier 2026-12-23. PUB-219; replaces waiting for the next daily digest (PUB-212). Failures within 10 minutes of an alert are grouped" },
+  { id: "client-thread", title: "Messages to the client under each post on the review / approval links — the client answers there, the team sees it in Content & review", version: "0.41.0", state: "validation", since: "2026-12-23",
+    note: "Aina 2026-12-23. The team picks \"Internal note\" or \"To the client\"; older comments stay internal until someone clicks \"Show to client\"; internal notes are no longer emailed to the client" },
   { id: "approvals-waiting", title: "Posts shared through Approvals never stay in Draft — \"Waiting for validation\", Approve button for the client, counter follows", version: "0.40.1", state: "validation", since: "2026-12-23",
     note: "Olivier 2026-12-23 (Altavia). Links already sent are repaired when the client opens them or the team opens Approvals; an edited post goes back to the client; Approvals says why a post can't be approved yet" },
   { id: "client-ended", title: "No content for companies we stopped working with — \"We stopped working with them\" on the client dashboard, synced from the client registry", version: "0.40.0", state: "validation", since: "2026-12-21",

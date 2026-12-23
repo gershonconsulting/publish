@@ -7,9 +7,17 @@ Last updated: 2026-12-23 (v0.42.0 immediate email to social@ when a post fails)
 - ✅ PUB-219 (lib/failure-alert.ts): sent by the first sweep that sees the failure (every minute while a publishing Chrome is on, else the 15-min cron). Covers extension failure, connected-account failure, never reported back, not published in time. Company, network, time, reason, what to do, link to the post
 - ✅ One email per sweep; failures within 10 min of an alert are grouped into the next; once per post, again after a Retry that fails
 - ✅ PUB-212 keeps the sign-outs, and any post whose PUB-219 could not be sent for 30 min
-- ✅ tests 257/257 (failure-alert 4 new, real sweep()), tsc clean, next build OK; no schema change
+- ✅ tests 260/260 (failure-alert 4 new, real sweep()), tsc clean, next build OK; no schema change
 - ❌ "Not published in time" is only known after the grace period (default 120 min after the scheduled time)
-- ❌ Merge + deploy (Olivier's "ship it"), then check the first real alert. 0.41.0 is reserved by PR #73
+- ❌ Merge + deploy (Olivier's "ship it"), then check the first real alert.
+
+## v0.41.0 — messages to the client under each post (Aina 2026-12-23: "affiche sous chaque post les commentaires destinés au client … Le client doit pouvoir les lire et y répondre")
+- ✅ Post panel: "Internal note" (default) or "To the client". A message to the client = content_comments.kind "client_message" (no schema change), shown with its author's name under the post on every review / approval link, links already sent included
+- ✅ The client answers under the post, approved / published posts too; the answer lands in the same thread in Content & review (+ PUB-203 to the team, as before). Status never changes from a reply
+- ✅ Comments written before v0.41.0 never said who they were for → they stay internal (Olivier 2026-11-10: internal exchanges never shown). "Show to client" / "Hide from client" on each team comment; no email when sharing
+- ✅ Fixed on the way: an internal comment on a post waiting for review was EMAILED to the reviewer, text included. Now only messages to the client are; a new version written from a note is announced without quoting the note. The email opens on that post
+- ✅ A message to the client never triggers the AI rewrite
+- ❌ Merge + deploy (Olivier's "ship it"), then click "Show to client" on the existing comments meant for the client (Altavia first)
 
 ## v0.40.1 — posts shared through Approvals stayed in Draft (Olivier 2026-12-23, Altavia: the client could not approve them on the link)
 - ✅ Cause (code): only creating/saving a link submitted its posts. Links older than v0.31.0 never did, and any later edit (text, picture) put a shared post back to Draft

@@ -1,6 +1,14 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-21 (v0.40.0 no content for former clients)
+Last updated: 2026-12-23 (v0.41.0 messages to the client under each post)
 
+
+## v0.41.0 — messages to the client under each post (Aina 2026-12-23: "affiche sous chaque post les commentaires destinés au client … Le client doit pouvoir les lire et y répondre")
+- ✅ Post panel: "Internal note" (default) or "To the client". A message to the client = content_comments.kind "client_message" (no schema change), shown with its author's name under the post on every review / approval link, links already sent included
+- ✅ The client answers under the post, approved / published posts too; the answer lands in the same thread in Content & review (+ PUB-203 to the team, as before). Status never changes from a reply
+- ✅ Comments written before v0.41.0 never said who they were for → they stay internal (Olivier 2026-11-10: internal exchanges never shown). "Show to client" / "Hide from client" on each team comment; no email when sharing
+- ✅ Fixed on the way: an internal comment on a post waiting for review was EMAILED to the reviewer, text included. Now only messages to the client are; a new version written from a note is announced without quoting the note. The email opens on that post
+- ✅ A message to the client never triggers the AI rewrite
+- ❌ Merge + deploy (Olivier's "ship it"), then click "Show to client" on the existing comments meant for the client (Altavia first)
 
 ## v0.40.0 — no content for companies we stopped working with (Olivier 2026-12-21: "We can stop creating content for the companies we stop working for")
 - ✅ Client dashboard → "We stopped working with <company>" (reason optional) / "Working with them again". Stored in org_settings client_ended:<clientId> — NOT Client.status, so Social (shared table, still watches e.g. Urban Factory) is untouched. lib/client-ended(-model).ts

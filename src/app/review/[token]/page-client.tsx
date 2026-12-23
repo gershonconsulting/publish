@@ -11,6 +11,7 @@ import { Check, CheckCheck, ImagePlus, Loader2, MessageSquare, PencilLine } from
 import { prepareImage } from "@/components/publishing/shared";
 import { thumbOf } from "@/components/library/picture-library";
 import { ReviewBadge } from "@/components/publishing/shared";
+import { CLIENT_MESSAGE } from "@/lib/review-thread";
 import { approvableIds, lastSubmitted, latestBatch } from "@/lib/review-focus";
 import { GateScreen, ViewerBar, gateOf, type GateState, type Viewer } from "@/components/review/review-gate";
 
@@ -289,7 +290,7 @@ function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; toke
             {thread.map((c) => (
               <div key={c.id} className={`text-sm rounded-lg px-3 py-2 ${c.authorRole === "client" ? "bg-white border border-gray-200 ml-8" : "bg-violet-50 border border-violet-100 mr-8"}`}>
                 <div className="text-[11px] text-gray-500 mb-0.5">
-                  <strong className="text-gray-800">{c.authorRole === "client" ? (c.authorName || "You") : "Copywriter"}</strong> · v{c.version} · {fmt(c.createdAt)}
+                  <strong className="text-gray-800">{c.authorRole === "client" ? (c.authorName || "You") : c.kind === CLIENT_MESSAGE ? (c.authorName || "Our team") : "Copywriter"}</strong> · v{c.version} · {fmt(c.createdAt)}
                   {c.kind === "changes_requested" && <span className="ml-1 text-orange-700">asked for changes</span>}
                   {c.kind === "approved" && <span className="ml-1 text-sky-700">approved</span>}
                   {c.kind === "revised" && <span className="ml-1 text-emerald-700">new version</span>}
@@ -298,13 +299,25 @@ function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; toke
               </div>
             ))}
           </div>
+          {/* v0.41.0: approved / published posts have no comment box below — the client can still answer here. */}
+          {canAct && !actionable && i.status !== "CHANGES_REQUESTED" && (
+            <div className="mt-3">
+              <textarea aria-label="Your reply" value={body} onChange={(e) => setBody(e.target.value)} rows={2} placeholder="Write a reply…" className="w-full text-sm border border-gray-300 rounded-lg p-2 bg-white" />
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <button disabled={busy || !body.trim()} onClick={() => send("comment")} className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg disabled:opacity-50">
+                  {busy ? <Loader2 size={14} className="animate-spin" /> : <MessageSquare size={14} />} Reply
+                </button>
+                {msg && <span className="text-xs text-gray-600">{msg}</span>}
+              </div>
+            </div>
+          )}
         </div>
       )}
       {canAct && (actionable || i.status === "CHANGES_REQUESTED") && (
         <div className="border-t-2 border-gray-200 px-4 py-4 bg-gray-50">
             <>
               <label htmlFor={`c-${i.id}`} className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 mb-1">
-                <MessageSquare size={14} /> Your comments on this post
+                <MessageSquare size={14} /> {thread.length > 0 ? "Reply or comment on this post" : "Your comments on this post"}
               </label>
               <p className="text-[11px] text-gray-500 mb-2">Write what you would like changed — our team will update the post and send you the new version. Or approve the post as it is.</p>
               <textarea id={`c-${i.id}`} value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Type your comment here…" className="w-full text-sm border border-gray-300 rounded-lg p-2 bg-white" />
@@ -320,7 +333,7 @@ function Post({ i, token, onDone, actionable, compact, canAct }: { i: Item; toke
                   </button>
                 )}
                 <button disabled={busy} onClick={() => send("comment")} className="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg disabled:opacity-50">
-                  <MessageSquare size={14} /> Comment only
+                  <MessageSquare size={14} /> {thread.length > 0 ? "Send reply" : "Comment only"}
                 </button>
                 {busy && <span className="inline-flex items-center gap-1 text-xs text-gray-500"><Loader2 size={14} className="animate-spin text-gray-400" /></span>}
                 {msg && <span className="text-xs text-gray-600">{msg}</span>}

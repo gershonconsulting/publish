@@ -22,7 +22,7 @@ import { viewerOf, logAction, getLog } from "@/lib/review-access";
 import { gateResponse, viewerBlock, PREVIEW_ONLY } from "@/lib/review-gate";
 import { verifiedApprovals, type LogEvent } from "@/lib/review-access-model";
 import { clientAction, type ClientAction } from "@/lib/publishing-review";
-import { clientVisibleEvents } from "@/lib/review-thread";
+import { CLIENT_MESSAGE, clientVisibleEvents } from "@/lib/review-thread";
 import { choicesFor } from "@/lib/picture-choices";
 import { readFocus, reviewScope } from "@/lib/review-focus";
 import { approvalScope, approvalActionIds } from "@/lib/approval-links-model";
@@ -31,7 +31,7 @@ const ITEM_SELECT = {
   id: true, title: true, text: true, textX: true, platforms: true, status: true, scheduledAt: true, version: true,
   approvedAt: true, approvedBy: true, updatedAt: true,
   comments: {
-    where: { kind: { in: ["comment", "submitted", "changes_requested", "approved", "edited", "revised", "published"] } },
+    where: { kind: { in: ["comment", "submitted", "changes_requested", "approved", "edited", "revised", "published", CLIENT_MESSAGE] } },
     select: { id: true, authorName: true, authorRole: true, kind: true, body: true, version: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   },

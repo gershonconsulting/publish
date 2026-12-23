@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "client-thread", title: "Messages to the client under each post on the review / approval links — the client answers there, the team sees it in Content & review", version: "0.41.0", state: "validation", since: "2026-12-23",
+    note: "Aina 2026-12-23. The team picks \"Internal note\" or \"To the client\"; older comments stay internal until someone clicks \"Show to client\"; internal notes are no longer emailed to the client" },
   { id: "client-ended", title: "No content for companies we stopped working with — \"We stopped working with them\" on the client dashboard, synced from the client registry", version: "0.40.0", state: "validation", since: "2026-12-21",
     note: "Olivier 2026-12-21. Autopilot, Fill the gap, new posts, review emails, approval links and scheduling stop; posts scheduled for later go back to Approved; reminders and reports leave them out; undo with \"Working with them again\"" },
   { id: "approval-counter", title: "Approvals list — \"X/Y posts approved\" on every link, from the posts' current status", version: "0.38.0", state: "validation", since: "2026-12-07",

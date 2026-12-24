@@ -1,5 +1,14 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-24 (v0.42.1 security upgrade)
+Last updated: 2026-12-24 (v0.43.0 Ask Claude)
+
+
+## v0.43.0 — Ask Claude: report a bug or ask for a change from inside Publish (Olivier 2026-12-24)
+- ✅ Button on every signed-in page. Claude answers in French or English, can look up posts, companies, publishing status and earlier reports (read-only), then prepares a report: page, company, post, app version, browser errors, original words
+- ✅ Nothing is sent until the person presses "Send report" (name required: the login is shared). It goes to the Reports list and by email to social@ (PUB-220). A report never changes Publish: each fix still needs Olivier's approval
+- ✅ Claude API: claude-opus-5-6, fallback claude-opus-5-5, never Fable. lib/ask-claude(-model).ts, lib/app-reports.ts. Stored in org_settings (ask_claude:*, app_report:*), no schema change. Chats kept 30 days; opus-5-6 needs 30-day data retention at Anthropic
+- ✅ tests/ask-claude.test.mts (7), tsc clean, next-on-pages build OK
+- ❌ ANTHROPIC_API_KEY: not set. Olivier adds it as an Actions secret in the social repo, and deploy-siblings.yml passes it to Pages. Without it the panel says it is not switched on
+- ❌ Merge + deploy (Olivier's "ship it"), then one real question and one real report: the live Claude API has not been called yet
 
 
 ## v0.42.1 — Next.js security upgrade + tests gate the deploy (2026-12-24)

@@ -24,6 +24,8 @@ export const FEATURES: Feature[] = [
     note: "LinkedIn page number + X handle still to set" },
 
   // 🟠 pending validation
+  { id: "ask-claude", title: "Ask Claude on every page — ask a question, or say what is wrong or should change; Claude looks into it and prepares a report for the team", version: "0.43.0", state: "validation", since: "2026-12-24",
+    note: "Olivier 2026-12-24, for Aina. French or English, screenshots, page and errors added automatically. Reports are emailed (PUB-220) and listed under Ask Claude → Reports with their status. It changes nothing: every change to Publish still needs Olivier's approval" },
   { id: "failed-post-alert", title: "Email to social@ as soon as a post fails to publish — reason, what to do, direct link", version: "0.42.0", state: "validation", since: "2026-12-23",
     note: "Olivier 2026-12-23. PUB-219; replaces waiting for the next daily digest (PUB-212). Failures within 10 minutes of an alert are grouped" },
   { id: "client-thread", title: "Messages to the client under each post on the review / approval links — the client answers there, the team sees it in Content & review", version: "0.41.0", state: "validation", since: "2026-12-23",

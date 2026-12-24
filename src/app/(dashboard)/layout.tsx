@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { ViewFiltersProvider } from "@/lib/view-filters";
 import { SelectedClientProvider } from "@/lib/selected-client";
 import { ApiRetry } from "@/components/layout/api-retry";
+import { AskClaude } from "@/components/ask/ask-claude";
 import { PublishExtensionBanner } from "@/components/layout/publish-extension-banner";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "@/lib/product";
 
@@ -52,6 +53,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </footer>
           </div>
         </main>
+        <AskClaude />
       </div>
       </SelectedClientProvider>
     </ViewFiltersProvider>

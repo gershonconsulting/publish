@@ -151,7 +151,7 @@ export function ItemPanel({
 
   if (!item) {
     return (
-      <Shell onClose={onClose}>
+      <Shell id={id} onClose={onClose}>
         <div className="p-6 text-sm text-gray-500 flex items-center gap-2">
           {err ? err : <><Loader2 size={14} className="animate-spin" /> Loading…</>}
         </div>
@@ -170,7 +170,7 @@ export function ItemPanel({
   const btn = "inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border disabled:opacity-50";
 
   return (
-    <Shell onClose={onClose}>
+    <Shell id={id} onClose={onClose}>
       <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center gap-2">
         <ItemBadge s={item.status} />
         <span className="text-xs text-gray-500">v{item.version}</span>
@@ -448,9 +448,10 @@ export function ItemPanel({
   );
 }
 
-function Shell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+function Shell({ id, children, onClose }: { id: string; children: React.ReactNode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    // data-post-id: Ask Claude reads which post is open (v0.43.0).
+    <div data-post-id={id} className="fixed inset-0 z-50 flex justify-end">
       <div className="absolute inset-0 bg-black/20" onClick={onClose} />
       <div className="relative w-full max-w-xl h-full bg-white shadow-xl flex flex-col">
         <button onClick={onClose} className="absolute top-3 right-3 p-1.5 rounded-md hover:bg-gray-100 z-10" aria-label="Close">

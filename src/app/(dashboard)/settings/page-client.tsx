@@ -248,7 +248,7 @@ function IntelligenceSettings() {
   }, []);
   useEffect(() => { void load(false); }, [load]);
   return (
-    <Card title="Intelligence" subtitle="Analysis, suggestions, chat and AI drafts run on Cloudflare Workers AI — no OpenAI or Anthropic key." right={<Link href="/intelligence" className="text-xs font-medium text-gray-600 hover:underline">Open →</Link>}>
+    <Card title="Intelligence" subtitle="Analysis, suggestions, chat and AI drafts run on Cloudflare Workers AI. Ask Claude uses the Claude API." right={<Link href="/intelligence" className="text-xs font-medium text-gray-600 hover:underline">Open →</Link>}>
       {!ai ? <div className="text-sm text-gray-500">Loading…</div> : (
         <div className="space-y-2 text-sm">
           <div className="flex items-center gap-2">

@@ -1,0 +1,26 @@
+# Checks every pull request and every push to main. The production deploy runs from the
+# social repo (deploy-siblings.yml) and is gated separately: `next build` there goes through
+# `npm run build`, whose `prebuild` step runs the same tests.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
+      - run: npm test

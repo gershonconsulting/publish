@@ -1,6 +1,13 @@
 # Publish (publish.gershon.ai) — status
-Last updated: 2026-12-23 (v0.42.0 immediate email to social@ when a post fails)
+Last updated: 2026-12-24 (v0.42.1 security upgrade)
 
+
+## v0.42.1 — Next.js security upgrade + tests gate the deploy (2026-12-24)
+- ✅ next / eslint-config-next 15.0.3 -> 15.5.31, next-auth 4.24.11 -> 4.24.15, plain `npm audit fix`. No schema change, no feature change.
+- `overrides`: @cloudflare/next-on-pages caps Next at 15.5.2; the override lets the deploy's `npm ci` accept 15.5.31. wrangler pinned to 4.81.1 (already locked): newer 4.x refuses Node 20, which the deploy uses.
+- ✅ `npm test` (scripts/run-tests.mjs): 260 tests. It runs as `prebuild`, so a failing test stops the deploy build in the social repo (checked: exit 1). New .github/workflows/ci.yml for PRs and main.
+- Checked on Node 20 from a clean copy: npm ci, tsc, tests, next-on-pages build; served locally: /published -> /login, /api/clients 401 without a real session, /login renders.
+- ❌ Merge, then deploy from the social repo (branch deploy/publish). ❌ Left: jspdf 2 -> 4 and jspdf-autotable 3 -> 5 (major), build-tool advisories with no fix.
 
 ## v0.42.0 — social@ is emailed as soon as a post fails (Olivier 2026-12-23: "une alerte par e-mail automatique à destination de social@ dès qu'un post passe en statut failed")
 - ✅ Before: failures were only in PUB-212, once a day from 10:00 New York — a post failing at 11:30 was reported the next morning

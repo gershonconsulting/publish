@@ -2,6 +2,9 @@
 Last updated: 2026-12-24 (v0.42.1 security upgrade)
 
 
+## v0.42.2 — New registration alert (2026-12-30)
+- ✅ every self-registration emails report@ (name, email, company domain, country): lib/signup-alert.ts, called from linkedin-login-flow.ts (Olivier 2026-12-30). Never blocks the sign-in; one email per account. ❌ First real registration not seen yet.
+
 ## v0.42.1 — Next.js security upgrade + tests gate the deploy (2026-12-24)
 - ✅ next / eslint-config-next 15.0.3 -> 15.5.31, next-auth 4.24.11 -> 4.24.15, plain `npm audit fix`. No schema change, no feature change.
 - `overrides`: @cloudflare/next-on-pages caps Next at 15.5.2; the override lets the deploy's `npm ci` accept 15.5.31. wrangler pinned to 4.81.1 (already locked): newer 4.x refuses Node 20, which the deploy uses.

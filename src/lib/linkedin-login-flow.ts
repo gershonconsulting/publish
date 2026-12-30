@@ -46,6 +46,7 @@ import type { UserRole } from "@prisma/client";
 import { query, newId } from "@/lib/sql-http";
 import { exchangeCode, fetchProfile, isAllowedAdminEmail } from "@/lib/linkedin-auth";
 import type { LinkedInProfile } from "@/lib/linkedin-auth";
+import { sendSignupAlert } from "./signup-alert";
 
 export type ResolvedUser = {
   id: string;
@@ -451,6 +452,14 @@ export async function completeLinkedInLogin(
     workspace: org?.name ?? null,
     country: ctx.country ?? null,
   }, org?.id ?? null);
+
+  await sendSignupAlert("Publish", "publish.gershon.ai", {
+    id: created.id,
+    name: created.name || email,
+    email,
+    pending,
+    country: ctx.country,
+  });
 
   if (pending) {
     return {

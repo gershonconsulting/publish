@@ -29,6 +29,16 @@ export function approvalScope<T extends { id: string }>(items: T[], ids: string[
   return ids.flatMap((id) => { const item = byId.get(id); return item ? [item] : []; });
 }
 
+/**
+ * One link = one company. Whoever may open a link sees every post on it, so a link made
+ * from "All content" with posts of two clients showed each client the other's posts.
+ * A post with no company is the workspace's own and may sit on any link.
+ */
+export const ONE_COMPANY = "These posts belong to more than one company. Make one approval link per company.";
+export function mixesCompanies(items: { clientId: string | null }[]): boolean {
+  return new Set(items.map((i) => i.clientId).filter(Boolean)).size > 1;
+}
+
 /** Never trust client-supplied action IDs to widen the link's selection. */
 export function approvalActionIds(selected: string[], requested: string[] | null): string[] {
   return requested === null ? selected : selected.filter((id) => requested.includes(id));

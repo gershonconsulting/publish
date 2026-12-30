@@ -4,7 +4,7 @@ import { endedMap, endedMessage } from "@/lib/client-ended";
 import prisma from "@/lib/db-raw";
 import { publishingCaller } from "@/lib/publishing-auth";
 import { reviewUrl } from "@/lib/publishing";
-import { APPROVAL_PREFIX, approvalInput, approvalProgress, approvalRecord, approvalUpdate, idsToSubmit } from "@/lib/approval-links-model";
+import { APPROVAL_PREFIX, approvalInput, approvalProgress, approvalRecord, approvalUpdate, idsToSubmit, mixesCompanies, ONE_COMPANY } from "@/lib/approval-links-model";
 import { submitForReview } from "@/lib/publishing-review";
 import { syncSharedPosts, type NotReady } from "@/lib/approval-sync";
 import { LINKEDIN_MAX, MAX_IMAGES, getSettings, xMax } from "@/lib/publishing";
@@ -112,6 +112,7 @@ export async function POST(req: NextRequest) {
   if (items.length !== b.ids.length || (b.clientId && !client)) {
     return NextResponse.json({ success: false, error: "Some selected posts are no longer available in this scope. Refresh and try again." }, { status: 400 });
   }
+  if (mixesCompanies(items)) return NextResponse.json({ success: false, error: ONE_COMPANY }, { status: 400 });
   // v0.40.0: no approval request for a company we stopped working with.
   const ended = await endedMap(c.orgId);
   const stopped = [...new Set(items.map((i) => i.clientId).filter((id): id is string => !!id && ended.has(id)))];
@@ -143,11 +144,12 @@ export async function PUT(req: NextRequest) {
   if (!row || !prev.success) return NextResponse.json({ success: false, error: "Approval link not found." }, { status: 404 });
   const items = await prisma.contentItem.findMany({
     where: { organizationId: c.orgId, ...(prev.data.clientId ? { clientId: prev.data.clientId } : {}), id: { in: b.ids } },
-    select: { id: true },
+    select: { id: true, clientId: true },
   });
   if (items.length !== b.ids.length) {
     return NextResponse.json({ success: false, error: "Some selected posts are no longer available in this scope. Refresh and try again." }, { status: 400 });
   }
+  if (mixesCompanies(items)) return NextResponse.json({ success: false, error: ONE_COMPANY }, { status: 400 });
   const record = { ...prev.data, name: b.name, ids: b.ids, updatedAt: new Date().toISOString(), updatedBy: c.name };
   await prisma.orgSetting.update({ where: { id: row.id }, data: { value: JSON.stringify(record) } });
   const sub = await submitSelection(c.orgId, b.ids, c.name, b.name);

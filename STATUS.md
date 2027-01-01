@@ -1,6 +1,9 @@
 # Publish (publish.gershon.ai) — status
 Last updated: 2026-12-24 (v0.42.1 security upgrade)
 
+## v0.43.0 — Dashboard standard (2027-01-01)
+- ✅ 2027-01-01 (Olivier: Campaign's dashboard display is "the norm for ALL dashboard of ALL our platform dashboards and summaries"): raised tiles, numbers that count up, dials next to percentages, bars that grow. Shared file ga-dash.js, copied unchanged from gershonconsulting/campaign docs/dashboard-standard. Display only, no figure changes. ❌ Not yet seen on the live site with real data.
+
 
 ## v0.42.2 — New registration alert (2026-12-30)
 - ✅ every self-registration emails report@ (name, email, company domain, country): lib/signup-alert.ts, called from linkedin-login-flow.ts (Olivier 2026-12-30). Never blocks the sign-in; one email per account. ❌ First real registration not seen yet.

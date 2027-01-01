@@ -735,17 +735,17 @@ function Answer({
   line: React.ReactNode; sub?: string; delta?: React.ReactNode; deltaLabel?: string;
 }) {
   return (
-    <div className="gx-card p-5 flex flex-col">
+    <div data-ga-tile style={{ ["--ga-fill" as string]: tone }} className="gx-card p-5 flex flex-col">
       <div className="flex items-center gap-2 text-[13px] font-medium text-gray-600">
         <span className="w-5 h-5 rounded-full bg-gray-900 text-white text-[11px] font-semibold flex items-center justify-center">{n}</span>{q}
       </div>
       <div className="flex items-baseline gap-2 mt-3">
-        <div className="text-[34px] leading-none font-semibold gx-num whitespace-nowrap" style={{ color: tone ?? "#15171C" }}>{value}</div>
+        <div data-ga-value className="text-[34px] leading-none font-semibold gx-num whitespace-nowrap" style={{ color: tone ?? "#15171C" }}>{value}</div>
         {unit && <div className="text-xs text-gray-500">{unit}</div>}
       </div>
       {meter !== undefined && (
         <div className="h-2 bg-gray-100 rounded-full mt-3 overflow-hidden relative">
-          <div className="h-full rounded-full" style={{ width: `${Math.min(100, meter * 100)}%`, background: tone }} />
+          <div data-ga-grow className="h-full rounded-full" style={{ width: `${Math.min(100, meter * 100)}%`, background: tone }} />
         </div>
       )}
       <div className="text-xs text-gray-600 mt-3">{line}</div>
@@ -766,7 +766,7 @@ function Meter({ num, den }: { num: number; den: number }) {
         <span className="gx-num font-medium" style={{ color: c }}>{Math.round(p * 100)}%</span>
       </div>
       <div className="h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, p * 100)}%`, background: c }} />
+        <div data-ga-grow className="h-full rounded-full" style={{ width: `${Math.min(100, p * 100)}%`, background: c }} />
       </div>
     </div>
   );
@@ -803,7 +803,7 @@ function PctBars({ values, labels }: { values: number[]; labels: string[] }) {
       {values.map((v, i) => {
         const h = Math.max(1, v * H);
         return (
-          <rect key={i} x={i * 9} y={H - h} width={7} height={h} rx={1} fill={pctTone(v)}>
+          <rect data-ga-rise key={i} x={i * 9} y={H - h} width={7} height={h} rx={1} fill={pctTone(v)}>
             <title>{`${labels[i]}: ${Math.round(v * 100)}%`}</title>
           </rect>
         );
@@ -830,7 +830,7 @@ function PctChart({ labels, values, every = 2, h = 190 }: { labels: string[]; va
         return (
           <g key={i}>
             <title>{`${labels[i]}: ${Math.round(v * 100)}%`}</title>
-            <rect x={cx - bw / 2} y={y(Math.min(1, v))} width={bw} height={Math.max(0, y(0) - y(Math.min(1, v)))} rx={2} fill={pctTone(v)} />
+            <rect data-ga-rise x={cx - bw / 2} y={y(Math.min(1, v))} width={bw} height={Math.max(0, y(0) - y(Math.min(1, v)))} rx={2} fill={pctTone(v)} />
             <text x={cx} y={y(Math.min(1, v)) - 3} textAnchor="middle" fontSize="9" fill="#50545D">{Math.round(v * 100)}</text>
             {(i % every === 0 || i === values.length - 1) && <text x={cx} y={H - 5} textAnchor="middle" fontSize="10" fill="#9A9DA5">{labels[i]}</text>}
           </g>
@@ -942,7 +942,7 @@ function Pipeline({ p }: { p: DashData["pipeline"] }) {
         <div key={s.label} className="flex items-center gap-2 text-xs">
           <div className="w-24 text-gray-600 shrink-0">{s.label}</div>
           <div className="flex-1 h-4 bg-gray-50 rounded overflow-hidden">
-            <div className="h-full rounded" style={{ width: `${(s.n / max) * 100}%`, background: s.c, minWidth: s.n ? 4 : 0 }} />
+            <div data-ga-grow className="h-full rounded" style={{ width: `${(s.n / max) * 100}%`, background: s.c, minWidth: s.n ? 4 : 0 }} />
           </div>
           <div className="w-8 text-right gx-num font-medium text-gray-900">{s.n}</div>
         </div>

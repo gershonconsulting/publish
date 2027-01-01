@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { ViewFiltersProvider } from "@/lib/view-filters";
 import { SelectedClientProvider } from "@/lib/selected-client";
 import { ApiRetry } from "@/components/layout/api-retry";
+import { GaDash } from "@/components/layout/ga-dash";
 import { PublishExtensionBanner } from "@/components/layout/publish-extension-banner";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "@/lib/product";
 
@@ -39,6 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <ViewFiltersProvider>
       <SelectedClientProvider>
       <ApiRetry />
+      <GaDash />
       <div className="flex h-screen overflow-hidden bg-[#F5F4F0]">
         <Sidebar />
         <main className="flex-1 overflow-y-auto">

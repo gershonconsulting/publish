@@ -213,14 +213,14 @@ function Tile({ icon, label, value, sub, onClick, tone }: { icon: React.ReactNod
   const body = (
     <>
       <div className="flex items-center gap-2 text-xs font-semibold text-gray-600">{icon}{label}</div>
-      <div className={`text-3xl font-bold tabular-nums mt-1.5 ${tone === "bad" ? "text-red-700" : "text-gray-900"}`}>{value}</div>
+      <div data-ga-value className={`text-3xl font-bold tabular-nums mt-1.5 ${tone === "bad" ? "text-red-700" : "text-gray-900"}`}>{value}</div>
       <div className="text-[11px] text-gray-500 mt-0.5">{sub}</div>
     </>
   );
   return onClick ? (
-    <button onClick={onClick} className="text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300">{body}</button>
+    <button data-ga-tile onClick={onClick} className="text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-gray-300">{body}</button>
   ) : (
-    <div className="bg-white rounded-xl border border-gray-200 p-4">{body}</div>
+    <div data-ga-tile className="bg-white rounded-xl border border-gray-200 p-4">{body}</div>
   );
 }
 

@@ -50,7 +50,7 @@ export function ScoreRing({ value, tone, size = 132, label = "score" }: { value:
 export function Meter({ value, tone }: { value: number | null; tone: keyof typeof TONE_COLOR }) {
   return (
     <div className="h-2 rounded-full bg-gray-100 overflow-hidden" title={value == null ? "Not measurable" : `${value}%`}>
-      <div className="h-full rounded-full" style={{ width: `${value ?? 0}%`, background: TONE_COLOR[tone] }} />
+      <div data-ga-grow className="h-full rounded-full" style={{ width: `${value ?? 0}%`, background: TONE_COLOR[tone] }} />
     </div>
   );
 }

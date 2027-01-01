@@ -1,6 +1,9 @@
 # Publish (publish.gershon.ai) — status
 Last updated: 2026-12-24 (v0.42.1 security upgrade)
 
+## v0.43.1 — Weekly board feed (2027-01-01)
+- ✅ 2027-01-01: GET /api/weekly: read-only weekly figures for the board at dash.gershon.ai (days of content ready per client). Only the board's own signature opens it (public key at gershon-dash.pages.dev/.well-known/dash-jwks.json); no shared key exists. src/app/api/weekly/route.ts, lib/dash/weekly.ts, lib/dash-auth.ts; tests/dash-weekly.test.mts. No schema change.
+
 ## v0.43.0 — Dashboard standard (2027-01-01)
 - ✅ 2027-01-01 (Olivier: Campaign's dashboard display is "the norm for ALL dashboard of ALL our platform dashboards and summaries"): raised tiles, numbers that count up, dials next to percentages, bars that grow. Shared file ga-dash.js, copied unchanged from gershonconsulting/campaign docs/dashboard-standard. Display only, no figure changes. ❌ Not yet seen on the live site with real data.
 
